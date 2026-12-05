@@ -28,6 +28,7 @@ final class IslandWindow {
         void onDoubleTap();
         void onLongPress();
         void onSwipe(int dir);
+        void onPulledDown();
         void onOutside();
         void onUserTouch();
     }
@@ -146,7 +147,12 @@ final class IslandWindow {
                 }
                 break;
             case MotionEvent.ACTION_CANCEL:
+                // Рух униз від рядка стану забирає собі система (шторка). На таблетці це означає «відкрити острів».
                 Log.i(IslandService.TAG, "touch cancelled");
+                if (kind == COMPACT) {
+                    moved = true;
+                    root.post(new Runnable() { @Override public void run() { host.onPulledDown(); } });
+                }
                 break;
             default:
                 break;

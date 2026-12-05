@@ -1323,6 +1323,14 @@ public class IslandService extends AccessibilityService
         }
     }
 
+    /** Свайп униз по таблетці забрала шторка: ховаємо шторку і відкриваємо острів. */
+    @Override public void onPulledDown() {
+        h.postDelayed(new Runnable() {
+            @Override public void run() { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE); }
+        }, 120);
+        onSwipe(IslandWindow.SW_DOWN);
+    }
+
     private Item lastPending() {
         Item last = null;
         for (Item i : pending.values()) last = i;

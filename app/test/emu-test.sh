@@ -58,6 +58,14 @@ check "свайп вліво очищає повідомлення" "waitfor has
 sleep 2
 check "…і воно зникло зі шторки" "! A shell cmd notification list | grep -q 'test1'"
 shot 03c_ochyshcheno
+# два нові повідомлення, свайп вправо по таблетці — показує наступне (попереднє)
+A shell "cmd notification post -t 'Марія' test3 'Перше повідомлення'" >/dev/null; sleep 2
+A shell "cmd notification post -t 'Петро' test4 'Друге повідомлення'" >/dev/null
+waitfor has 'show c_notif:.*test4' >/dev/null
+read PX PY PW PH <<< "$(A logcat -d -s Ostriv:I | grep 'show c_notif:' | tail -1 | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
+A shell input swipe $((PX + PW / 4)) $((PY + PH / 2)) $((PX + PW * 3 / 4)) $((PY + PH / 2)) 200
+check "свайп вправо по таблетці показує наступне повідомлення" "waitfor has 'show notif:.*test3'"
+sleep 1; shot 03d_nastupne
 
 # гучність кнопками — смужка в острові
 A shell input keyevent KEYCODE_VOLUME_UP
