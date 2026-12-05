@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Перевірка «Острова» на емуляторі. Аргумент — рівень API. Результати: app/test/out/results.txt, скріни *.png, logcat-app.txt
+# Справжній телефон і справжні сервіси тут не використовуються: сповіщення створює сам емулятор (cmd notification post).
+API="$1"; cd "$(dirname "$0")"; mkdir -p out; : > out/results.txt
+PKG=ua.ostriv; APK="$(ls ../../apk/*.apk | head -1)"
+ok() { echo "✅ $*" | tee -a out/results.txt; }
+bad() { echo "❌ $*" | tee -a out/results.txt; }
+check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
+A() { timeout 60 adb "$@"; }
+shot() { timeout 30 adb exec-out screencap -p > "out/api${API}_$1.png" 2>/dev/null; }
+has() { A logcat -d -s Ostriv:I | grep -q "$1"; }
+hu() { A shell settings get global heads_up_notifications_enabled | tr -d '\r'; }
+huis() { [ "$(hu)" = "$1" ]; }
+waitfor() { for i in $(seq 1 25); do "$@" && return 0; sleep 1; done; return 1; }
+
+A shell settings put global heads_up_notifications_enabled 1
+# «отвір під камеру», як у Pixel
+A shell cmd overlay enable com.android.internal.display.cutout.emulation.hole >/dev/null 2>&1 || true
+sleep 2
+A install -r "$APK" | tail -1
+check "встановлення APK (Android API $API)" "A shell pm list packages | grep -q $PKG"
+A logcat -c
+A shell am start -W -n $PKG/.MainActivity >/dev/null 2>&1; sleep 4
+shot 01_nalashtuvannia
+check "екран налаштувань відкрився" "A shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q $PKG"
+A shell input swipe 540 1900 540 500 400; sleep 1; shot 01b_nalashtuvannia_dali
+A shell input swipe 540 1900 540 500 400; sleep 1; shot 01c_nalashtuvannia_dali
+
+# дозволи — те саме, що робить кнопка «Налаштувати все» через Shizuku
+A shell pm grant $PKG android.permission.WRITE_SECURE_SETTINGS
+A shell pm grant $PKG android.permission.ANSWER_PHONE_CALLS
+A shell appops set $PKG ACCESS_RESTRICTED_SETTINGS allow
+A shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
+A shell cmd notification allow_listener $PKG/$PKG.NotifListener
+A shell settings put secure enabled_accessibility_services $PKG/$PKG.IslandService
+A shell settings put secure accessibility_enabled 1
+check "острів запустився (спеціальні можливості)" "waitfor has 'service connected'"
+check "доступ до сповіщень підключився" "waitfor has 'listener connected'"
+check "стандартні спливаючі сповіщення сховано, поки острів працює" "waitfor huis 0"
+
+A shell input keyevent 3; sleep 2
+A shell "cmd notification post -S bigtext -t 'Олена Коваль' test1 'Привіт! Завтра о 9:00 зустрічаємось біля входу. Захопи, будь ласка, документи й зарядку для ноутбука. Якщо запізнюєшся, напиши — я почекаю в кав’ярні поруч.'" >/dev/null
+check "нове сповіщення розгорнулось в острові" "waitfor has 'show notif:'"
+sleep 1; shot 02_spovishchennia
+check "за кілька секунд згорнулось у таблетку біля камери" "waitfor has 'show c_notif:'"
+sleep 1; shot 03_tabletka
+
+# поворот екрана: острів біля камери збоку
+A shell am start -W -a android.settings.SETTINGS >/dev/null 2>&1; sleep 2
+A shell settings put system accelerometer_rotation 0
+A shell settings put system user_rotation 1; sleep 4
+A shell "cmd notification post -S bigtext -t 'Андрій' test2 'Горизонтально: острів біля камери збоку екрана'" >/dev/null
+check "у горизонтальному положенні острів теж показується" "waitfor has 'show notif:.*test2'"
+sleep 1; shot 04_horyzontalno
+A shell settings put system user_rotation 0; sleep 2
+A shell input keyevent 3; sleep 1
+
+check "застосунок не падав" "! A logcat -d | grep -A3 'FATAL EXCEPTION' | grep -q $PKG"
+A logcat -d -s Ostriv:* AndroidRuntime:E > out/logcat-app.txt 2>&1
+
+# вимкнули острів — стандартні сповіщення мають повернутись самі
+A shell settings put secure enabled_accessibility_services null
+check "після вимкнення острова стандартні спливаючі повернулись" "waitfor huis 1"
+
+grep -q "❌" out/results.txt && exit 1 || exit 0

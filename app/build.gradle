@@ -1,0 +1,53 @@
+// Збірка: gradle -p app assembleRelease (GitHub Actions, .github/workflows/build.yml).
+// Ключ підпису: KS_FILE + KS_PASS (робить workflow із зашифрованого app/keystore.enc). Без них — тимчасовий ключ (лише для тесту).
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '0') as int
+android {
+    namespace 'ua.ostriv'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ua.ostriv'
+        minSdk 31                                   // Android 12+
+        targetSdk 35
+        versionCode run + 100
+        versionName "1.0.${run}"
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+    signingConfigs {
+        release {
+            def ks = System.getenv('KS_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('KS_PASS')
+                keyAlias 'ostriv'
+                keyPassword System.getenv('KS_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('KS_FILE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    // Shizuku: команди з правами «оболонки» (ховати спливаючі вікна, шторку, значки)
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
+}

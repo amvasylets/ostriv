@@ -1,0 +1,6 @@
+app/build/
+app/.gradle/
+app/out/
+app/test/out/
+*.p12
+*.jks
