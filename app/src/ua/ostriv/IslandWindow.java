@@ -21,10 +21,13 @@ final class IslandWindow {
     static final int HIDDEN = 0, IDLE = 1, COMPACT = 2, EXPANDED = 3;
     static final int TOP = 0, LEFT = 1, RIGHT = 2;
 
+    static final int SW_LEFT = 1, SW_RIGHT = 2, SW_DOWN = 3, SW_UP = 4;
+
     interface Host {
         void onTap();
         void onDoubleTap();
         void onLongPress();
+        void onSwipe(int dir);
         void onOutside();
         void onUserTouch();
     }
@@ -60,7 +63,7 @@ final class IslandWindow {
     private final FrameLayout root;
     private final FrameLayout card;
     private final WindowManager.LayoutParams lp;
-    private final GestureDetector gd;
+    private final GestureDetector gd, fd;
     private boolean added, focusable;
     private int kind = HIDDEN;
     private String id = "", geoSig = "";
@@ -75,6 +78,11 @@ final class IslandWindow {
             @Override public boolean onSingleTapConfirmed(MotionEvent e) { host.onTap(); return true; }
             @Override public boolean onDoubleTap(MotionEvent e) { host.onDoubleTap(); return true; }
             @Override public void onLongPress(MotionEvent e) { host.onLongPress(); }
+            @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) { return swipe(e1, e2); }
+        });
+        // у розгорнутому острові — лише свайпи (кнопки й поле відповіді працюють як звичайно)
+        fd = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) { return swipe(e1, e2); }
         });
         root = new FrameLayout(c) {
             @Override public boolean dispatchTouchEvent(MotionEvent ev) {
@@ -87,6 +95,7 @@ final class IslandWindow {
                     return true;
                 }
                 if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) host.onUserTouch();
+                fd.onTouchEvent(ev);
                 return super.dispatchTouchEvent(ev);
             }
         };
@@ -112,6 +121,19 @@ final class IslandWindow {
     }
 
     private int dp(float v) { return Ui.dp(ctx, v); }
+
+    /** Свайп: вліво / вправо / вниз / вгору (обробляємо після дотику, щоб не міняти вигляд посеред події). */
+    private boolean swipe(MotionEvent e1, MotionEvent e2) {
+        if (e1 == null || e2 == null) return false;
+        float dx = e2.getRawX() - e1.getRawX(), dy = e2.getRawY() - e1.getRawY();
+        int d = 0;
+        if (Math.abs(dx) > Math.abs(dy) * 1.5f && Math.abs(dx) > dp(40)) d = dx < 0 ? SW_LEFT : SW_RIGHT;
+        else if (Math.abs(dy) > Math.abs(dx) * 1.5f && Math.abs(dy) > dp(20)) d = dy > 0 ? SW_DOWN : SW_UP;
+        if (d == 0) return false;
+        final int dir = d;
+        root.post(new Runnable() { @Override public void run() { host.onSwipe(dir); } });
+        return true;
+    }
 
     int kind() { return kind; }
 
@@ -178,9 +200,10 @@ final class IslandWindow {
             aStart = dp(8);
             bEnd = x + pillW - g.cam.left + dp(8);
         }
-        FrameLayout.LayoutParams la = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.START | Gravity.CENTER_VERTICAL);
+        // розмір значків зберігаємо (інакше аватар займає всю таблетку)
+        FrameLayout.LayoutParams la = new FrameLayout.LayoutParams(w(a), h(a), Gravity.START | Gravity.CENTER_VERTICAL);
         la.leftMargin = aStart;
-        FrameLayout.LayoutParams lb = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams lb = new FrameLayout.LayoutParams(w(b), h(b), Gravity.END | Gravity.CENTER_VERTICAL);
         lb.rightMargin = bEnd;
         if (a != null) f.addView(a, la);
         if (b != null) f.addView(b, lb);
@@ -290,6 +313,16 @@ final class IslandWindow {
     private void safeUpdate() {
         if (!added) return;
         try { wm.updateViewLayout(root, lp); } catch (Throwable t) { Log.w(IslandService.TAG, "update failed", t); }
+    }
+
+    private static int w(View v) {
+        ViewGroup.LayoutParams p = v == null ? null : v.getLayoutParams();
+        return p == null ? ViewGroup.LayoutParams.WRAP_CONTENT : p.width;
+    }
+
+    private static int h(View v) {
+        ViewGroup.LayoutParams p = v == null ? null : v.getLayoutParams();
+        return p == null ? ViewGroup.LayoutParams.WRAP_CONTENT : p.height;
     }
 
     private static int clamp(int v, int lo, int hi) {

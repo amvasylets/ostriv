@@ -511,8 +511,15 @@ public class IslandService extends AccessibilityService
             g.side = IslandWindow.TOP;
         }
         g.cam = cam;
+        String sig = g.sig();
+        if (!sig.equals(lastGeo)) {
+            lastGeo = sig;
+            Log.i(TAG, "geo " + sig);
+        }
         return g;
     }
+
+    private String lastGeo = "";
 
     private void render() {
         if (!started || win == null) return;
@@ -1177,6 +1184,88 @@ public class IslandService extends AccessibilityService
 
     @Override public void onUserTouch() {
         if (expanded != null) hold = true;
+    }
+
+    /** Свайпи: вліво — очистити, вправо — наступне повідомлення, вниз — відкрити острів, вгору — згорнути. */
+    @Override public void onSwipe(int dir) {
+        Log.i(TAG, "swipe " + dir + " on " + compactKind);
+        boolean notif = "notif".equals(compactKind) || "c_notif".equals(compactKind);
+        if (notif) {
+            Item cur = expanded != null ? expanded : lastPending();
+            if (cur == null) return;
+            vibrate();
+            switch (dir) {
+                case IslandWindow.SW_LEFT:
+                    clearItem(cur);
+                    return;
+                case IslandWindow.SW_RIGHT:
+                    Item nx = nextPending(cur);
+                    if (nx != null) showExpanded(nx);
+                    return;
+                case IslandWindow.SW_DOWN:
+                    if (expanded == null) showExpanded(cur);
+                    return;
+                case IslandWindow.SW_UP:
+                    collapseNotif();
+                    render();
+                    tick();
+                    return;
+                default:
+                    return;
+            }
+        }
+        if (dir == IslandWindow.SW_DOWN && "c_media".equals(compactKind)) {
+            mediaExpanded = true;
+            lockMediaCollapsed = false;
+            render();
+        } else if (dir == IslandWindow.SW_UP && "media".equals(compactKind)) {
+            mediaExpanded = false;
+            if (locked) lockMediaCollapsed = true;
+            render();
+        } else if (dir == IslandWindow.SW_DOWN && "idle".equals(compactKind)) {
+            onTap();
+        }
+    }
+
+    private Item lastPending() {
+        Item last = null;
+        for (Item i : pending.values()) last = i;
+        return last;
+    }
+
+    /** Наступне (старіше) повідомлення по колу. */
+    private Item nextPending(Item cur) {
+        List<Item> l = new ArrayList<>(pending.values());
+        if (l.size() < 2) return null;
+        int idx = -1;
+        for (int i = 0; i < l.size(); i++) if (l.get(i).key.equals(cur.key)) idx = i;
+        if (idx < 0) return l.get(l.size() - 1);
+        return l.get((idx - 1 + l.size()) % l.size());
+    }
+
+    private void showExpanded(Item it) {
+        if (locked) return;
+        expanded = it;
+        hold = false;
+        pendingUntil = SystemClock.uptimeMillis() + PENDING_MS;
+        expandedUntil = SystemClock.uptimeMillis() + EXPAND_MS + 3000;
+        win.forceRebuild();
+        render();
+        tick();
+    }
+
+    /** Очистити: прибрати з острова і зі шторки. */
+    private void clearItem(Item it) {
+        pending.remove(it.key);
+        if (!"demo".equals(it.key)) NotifListener.cancel(it.key);
+        if (expanded != null && expanded.key.equals(it.key)) {
+            Item nx = lastPending();
+            if (nx != null) { showExpanded(nx); return; }
+            collapseNotif();
+        }
+        win.forceRebuild();
+        render();
+        tick();
     }
 
     private void doAction(String a) {

@@ -44,6 +44,20 @@ check "нове сповіщення розгорнулось в острові"
 sleep 1; shot 02_spovishchennia
 check "за кілька секунд згорнулось у таблетку біля камери" "waitfor has 'show c_notif:'"
 sleep 1; shot 03_tabletka
+G=$(A logcat -d -s Ostriv:I | grep -o 'geo [0-9]*x[0-9]*:\[[0-9-]*,[0-9-]*\]\[[0-9-]*,[0-9-]*\]:0' | tail -1)
+echo "камера: $G"
+read L T R B <<< "$(echo "$G" | sed -E 's/.*\[(-?[0-9]+),(-?[0-9]+)\]\[(-?[0-9]+),(-?[0-9]+)\].*/\1 \2 \3 \4/')"
+CX=$(( (L + R) / 2 )); CY=$(( (T + B) / 2 ))
+# свайп вниз по таблетці — відкриває повідомлення
+A shell input swipe $CX $CY $CX $((CY + 300)) 150
+check "свайп вниз по таблетці розгортає повідомлення" "waitfor has 'swipe 3 on c_notif'"
+sleep 1; shot 03b_svaip_vnyz
+# свайп вліво по розгорнутому — очистити (і зі шторки теж)
+A shell input swipe 800 $((CY + 120)) 150 $((CY + 120)) 150
+check "свайп вліво очищає повідомлення" "waitfor has 'swipe 1 on notif'"
+sleep 2
+check "…і воно зникло зі шторки" "! A shell cmd notification list | grep -q 'test1'"
+shot 03c_ochyshcheno
 
 # поворот екрана: острів біля камери збоку
 A shell am start -W -a android.settings.SETTINGS >/dev/null 2>&1; sleep 2
