@@ -1483,11 +1483,11 @@ public class IslandService extends AccessibilityService
                 it.alert = 2;
                 alertOn = false;
                 flash("allclear", R.drawable.ic_alert, Ui.GREEN, "Відбій", Ui.GREEN, 10000);
-            } else if (title.contains("тривог") || low.contains("повітряна тривога") || low.contains("air raid")) {
+            } else if (emergency(it.pkg) || title.contains("тривог") || low.contains("повітряна тривога") || low.contains("air raid")) {
                 it.alert = 1;
                 alertOn = true;
                 alertItem = it;
-                alertUntil = SystemClock.uptimeMillis() + 3 * 3600000L;
+                alertUntil = SystemClock.uptimeMillis() + 3600000L;   // година, якщо «відбій» не прийде
             }
         }
         if (Prefs.b(this, Prefs.SVITLO)) {
@@ -1496,6 +1496,11 @@ public class IslandService extends AccessibilityService
             else if (low.contains("світло з'явил") || low.contains("світло є"))
                 flash("svitlo", R.drawable.ic_bulb, Ui.YELLOW, "Світло є", Ui.GREEN, 30000);
         }
+    }
+
+    /** Сповіщення про надзвичайні ситуації (ті, що Android показує на весь екран зі звуком). */
+    private static boolean emergency(String pkg) {
+        return pkg != null && pkg.contains("cellbroadcast");
     }
 
     private final BroadcastReceiver rx2 = new BroadcastReceiver() {
