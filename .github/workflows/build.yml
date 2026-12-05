@@ -55,10 +55,14 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KS_PASS }}
         run: |
           mkdir -p dist
+          apk=""
           if gradle -p app --no-daemon --console=plain assembleRelease > dist/build.log 2>&1; then
-            echo "ok=true" >> $GITHUB_OUTPUT
-            cp app/build/outputs/apk/release/app-release.apk dist/ostriv.apk
+            apk=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+          fi
+          if [ -n "$apk" ]; then
+            cp "$apk" dist/ostriv.apk
             echo $(( ${{ github.run_number }} + 100 )) > dist/code.txt
+            echo "ok=true" >> $GITHUB_OUTPUT
           else
             echo "ok=false" >> $GITHUB_OUTPUT
           fi
