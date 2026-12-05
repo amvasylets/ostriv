@@ -1534,6 +1534,7 @@ public class IslandService extends AccessibilityService
     @Override protected boolean onKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         if (k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) Log.i(TAG, "key " + k);
         if (!started || !screenOn || callIn != null || !Prefs.b(this, Prefs.ENABLED) || !Prefs.b(this, Prefs.VOLUME)) return false;
         try {
             AudioManager am = getSystemService(AudioManager.class);

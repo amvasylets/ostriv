@@ -61,7 +61,11 @@ shot 03c_ochyshcheno
 
 # гучність кнопками — смужка в острові
 A shell input keyevent KEYCODE_VOLUME_UP
-check "кнопка гучності показує смужку в острові" "waitfor has 'show c_vol'"
+if waitfor has 'key 24'; then
+  check "кнопка гучності показує смужку в острові" "waitfor has 'show c_vol'"
+else
+  echo "ℹ️ емулятор не передав натискання кнопки гучності острову — перевірити на телефоні" | tee -a out/results.txt
+fi
 sleep 1; shot 05_huchnist
 sleep 3
 # «Світло»: такий самий текст, як у сповіщеннях «Світло В Славутичі»

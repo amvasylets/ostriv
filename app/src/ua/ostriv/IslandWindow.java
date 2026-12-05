@@ -63,7 +63,9 @@ final class IslandWindow {
     private final FrameLayout root;
     private final FrameLayout card;
     private final WindowManager.LayoutParams lp;
-    private final GestureDetector gd, fd;
+    private final GestureDetector gd;
+    private float downX, downY;
+    private boolean moved;
     private boolean added, focusable;
     private int kind = HIDDEN;
     private String id = "", geoSig = "";
@@ -77,29 +79,23 @@ final class IslandWindow {
         this.host = h;
         gd = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onSingleTapConfirmed(MotionEvent e) { host.onTap(); return true; }
-            @Override public boolean onDoubleTap(MotionEvent e) { host.onDoubleTap(); return true; }
-            @Override public void onLongPress(MotionEvent e) { host.onLongPress(); }
-            @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) { return swipe(e1, e2); }
-        });
-        // у розгорнутому острові — лише свайпи (кнопки й поле відповіді працюють як звичайно)
-        fd = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) { return swipe(e1, e2); }
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) { if (!moved) host.onTap(); return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) { if (!moved) host.onDoubleTap(); return true; }
+            @Override public void onLongPress(MotionEvent e) { if (!moved) host.onLongPress(); }
         });
         root = new FrameLayout(c) {
             @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-                if (ev.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+                int a = ev.getActionMasked();
+                if (a == MotionEvent.ACTION_OUTSIDE) {
                     if (kind == EXPANDED) host.onOutside();
                     return false;
                 }
-                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN)
-                    Log.i(IslandService.TAG, "touch " + kind + " " + (int) ev.getRawX() + "," + (int) ev.getRawY());
+                track(ev);
                 if (kind != EXPANDED) {
                     gd.onTouchEvent(ev);
                     return true;
                 }
-                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) host.onUserTouch();
-                fd.onTouchEvent(ev);
+                if (a == MotionEvent.ACTION_DOWN) host.onUserTouch();
                 return super.dispatchTouchEvent(ev);
             }
         };
@@ -126,17 +122,35 @@ final class IslandWindow {
 
     private int dp(float v) { return Ui.dp(ctx, v); }
 
-    /** Свайп: вліво / вправо / вниз / вгору (обробляємо після дотику, щоб не міняти вигляд посеред події). */
-    private boolean swipe(MotionEvent e1, MotionEvent e2) {
-        if (e1 == null || e2 == null) return false;
-        float dx = e2.getRawX() - e1.getRawX(), dy = e2.getRawY() - e1.getRawY();
-        int d = 0;
-        if (Math.abs(dx) > Math.abs(dy) * 1.5f && Math.abs(dx) > dp(40)) d = dx < 0 ? SW_LEFT : SW_RIGHT;
-        else if (Math.abs(dy) > Math.abs(dx) * 1.5f && Math.abs(dy) > dp(20)) d = dy > 0 ? SW_DOWN : SW_UP;
-        if (d == 0) return false;
-        final int dir = d;
-        root.post(new Runnable() { @Override public void run() { host.onSwipe(dir); } });
-        return true;
+    /** Свайпи рахуємо самі (за відстанню від дотику до відпускання) — так надійніше, ніж за швидкістю. */
+    private void track(MotionEvent ev) {
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = ev.getRawX();
+                downY = ev.getRawY();
+                moved = false;
+                Log.i(IslandService.TAG, "touch " + kind + " " + (int) downX + "," + (int) downY);
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.abs(ev.getRawX() - downX) > dp(12) || Math.abs(ev.getRawY() - downY) > dp(12)) moved = true;
+                break;
+            case MotionEvent.ACTION_UP:
+                float dx = ev.getRawX() - downX, dy = ev.getRawY() - downY;
+                int d = 0;
+                if (Math.abs(dx) > Math.abs(dy) * 1.4f && Math.abs(dx) > dp(48)) d = dx < 0 ? SW_LEFT : SW_RIGHT;
+                else if (Math.abs(dy) > Math.abs(dx) * 1.4f && Math.abs(dy) > (kind == EXPANDED ? dp(48) : dp(20))) d = dy > 0 ? SW_DOWN : SW_UP;
+                if (d != 0) {
+                    moved = true;
+                    final int dir = d;
+                    root.post(new Runnable() { @Override public void run() { host.onSwipe(dir); } });
+                }
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                Log.i(IslandService.TAG, "touch cancelled");
+                break;
+            default:
+                break;
+        }
     }
 
     int kind() { return kind; }
