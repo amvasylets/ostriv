@@ -96,6 +96,7 @@ final class Tweaks {
         String a11y = a11yComponent(c);
         return "pm grant " + p + " android.permission.WRITE_SECURE_SETTINGS; "
                 + "pm grant " + p + " android.permission.ANSWER_PHONE_CALLS; "
+                + "pm grant " + p + " android.permission.BLUETOOTH_CONNECT; "
                 + "appops set " + p + " ACCESS_RESTRICTED_SETTINGS allow; "
                 + "appops set " + p + " MANAGE_EXTERNAL_STORAGE allow; "
                 + "cmd notification allow_listener " + p + "/" + p + ".NotifListener; "

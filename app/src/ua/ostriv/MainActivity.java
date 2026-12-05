@@ -222,6 +222,21 @@ public class MainActivity extends Activity {
         divide(c);
         list.addView(c, gap(8));
 
+        // Додаткові функції
+        section("Додаткові функції");
+        c = card();
+        c.addView(switchRow("Навігація", "Підказки Google Карт і Organic Maps в острові", Prefs.NAV, 16));
+        c.addView(switchRow("Повітряна тривога", "Червоний острів, поки не прийде «відбій»", Prefs.ALERTS, 16));
+        c.addView(switchRow("«Світло»", "Значок, коли світло з'являється або зникає", Prefs.SVITLO, 16));
+        c.addView(switchRow("Гучність в острові", "Смужка замість стандартної. Натисни на неї — відкриється звичайна панель", Prefs.VOLUME, 16));
+        c.addView(switchRow("Навушники", "Підключення і заряд", Prefs.HEADPHONES, 16));
+        c.addView(switchRow("Режим звуку", "Дзвінок, вібро або без звуку", Prefs.RINGER, 16));
+        c.addView(switchRow("Щойно зроблений скриншот", "Поділитися або видалити одразу з острова", Prefs.SHOT_PREVIEW, 16));
+        c.addView(switchRow("VPN", "Коли VPN вмикається або вимикається", Prefs.VPN, 16));
+        divide(c);
+        list.addView(c, gap(8));
+        list.addView(note("Свайпи по острову з повідомленням: вліво — очистити, вправо — наступне, вниз або дотик — відкрити, вгору — згорнути."));
+
         // Повернути як було
         section("Якщо щось не так");
         c = card();

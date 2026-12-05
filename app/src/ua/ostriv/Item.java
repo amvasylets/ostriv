@@ -24,12 +24,15 @@ import java.util.Map;
 
 /** Одне сповіщення, розібране для острова: повідомлення, дзвінок або таймер. */
 final class Item {
-    static final int MESSAGE = 0, CALL_IN = 1, CALL_ON = 2, TIMER = 3;
+    static final int MESSAGE = 0, CALL_IN = 1, CALL_ON = 2, TIMER = 3, NAV = 4;
+    /** Навігатори, чиї підказки показуємо в острові. */
+    static final String[] NAV_PKGS = {"com.google.android.apps.maps", "app.organicmaps"};
 
     int type;
+    int alert;            // 1 — тривога, 2 — відбій
     String key, pkg;
     long postTime, when;
-    CharSequence title, text, app;
+    CharSequence title, text, sub, app;
     Drawable avatar, appIcon, picture;
     Notification.Action reply;
     final List<Notification.Action> actions = new ArrayList<>();
@@ -99,6 +102,8 @@ final class Item {
         } else if (callType == 2 || (callCat && sbn.isOngoing())) {
             it.type = CALL_ON;
             if (it.hangUp == null && nActions >= 1) it.hangUp = n.actions[nActions - 1].actionIntent;
+        } else if (sbn.isOngoing() && isNav(it.pkg)) {
+            it.type = NAV;
         } else if (sbn.isOngoing()) {
             if (!ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)) return null;
             it.type = TIMER;
@@ -146,9 +151,10 @@ final class Item {
             }
             if (sb.length() > 0) it.text = sb;
         }
+        it.sub = cs(ex, Notification.EXTRA_SUB_TEXT);
         if (it.text == null) it.text = cs(ex, Notification.EXTRA_BIG_TEXT);
         if (it.text == null) it.text = cs(ex, Notification.EXTRA_TEXT);
-        if (it.text == null) it.text = cs(ex, Notification.EXTRA_SUB_TEXT);
+        if (it.text == null && it.type != NAV) it.text = it.sub;
 
         if (it.type == MESSAGE && empty(it.title) && empty(it.text)) return null;
 
@@ -179,6 +185,17 @@ final class Item {
             }
         }
         return it;
+    }
+
+    static boolean isNav(String pkg) {
+        for (String p : NAV_PKGS) if (p.equals(pkg)) return true;
+        return false;
+    }
+
+    /** Увесь текст малими літерами — для пошуку слів «тривога», «світло з'явилось» тощо. */
+    String lower() {
+        String s = (title == null ? "" : title.toString()) + " " + (text == null ? "" : text.toString());
+        return s.toLowerCase(java.util.Locale.ROOT).replace('’', '\'').replace('ʼ', '\'');
     }
 
     static boolean empty(CharSequence s) {

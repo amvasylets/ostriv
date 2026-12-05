@@ -44,20 +44,41 @@ check "нове сповіщення розгорнулось в острові"
 sleep 1; shot 02_spovishchennia
 check "за кілька секунд згорнулось у таблетку біля камери" "waitfor has 'show c_notif:'"
 sleep 1; shot 03_tabletka
-G=$(A logcat -d -s Ostriv:I | grep -o 'geo [0-9]*x[0-9]*:\[[0-9-]*,[0-9-]*\]\[[0-9-]*,[0-9-]*\]:0' | tail -1)
-echo "камера: $G"
-read L T R B <<< "$(echo "$G" | sed -E 's/.*\[(-?[0-9]+),(-?[0-9]+)\]\[(-?[0-9]+),(-?[0-9]+)\].*/\1 \2 \3 \4/')"
-CX=$(( (L + R) / 2 )); CY=$(( (T + B) / 2 ))
+# де таблетка: «show c_notif:… @X,Y ШxВ»
+read PX PY PW PH <<< "$(A logcat -d -s Ostriv:I | grep 'show c_notif:' | tail -1 | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
+echo "таблетка: $PX,$PY ${PW}x$PH"
+TX=$(( PX + PW * 3 / 4 )); TY=$(( PY + PH / 2 ))
 # свайп вниз по таблетці — відкриває повідомлення
-A shell input swipe $CX $CY $CX $((CY + 300)) 150
+A shell input swipe $TX $TY $TX $((TY + 300)) 200
 check "свайп вниз по таблетці розгортає повідомлення" "waitfor has 'swipe 3 on c_notif'"
 sleep 1; shot 03b_svaip_vnyz
 # свайп вліво по розгорнутому — очистити (і зі шторки теж)
-A shell input swipe 800 $((CY + 120)) 150 $((CY + 120)) 150
+A shell input swipe 900 $((TY + 160)) 200 $((TY + 160)) 200
 check "свайп вліво очищає повідомлення" "waitfor has 'swipe 1 on notif'"
 sleep 2
 check "…і воно зникло зі шторки" "! A shell cmd notification list | grep -q 'test1'"
 shot 03c_ochyshcheno
+
+# гучність кнопками — смужка в острові
+A shell input keyevent KEYCODE_VOLUME_UP
+check "кнопка гучності показує смужку в острові" "waitfor has 'show c_vol'"
+sleep 1; shot 05_huchnist
+sleep 3
+# «Світло»: такий самий текст, як у сповіщеннях «Світло В Славутичі»
+A shell "cmd notification post -t '🟢 Черга 3.2: світло з’явилось' svitlo1 'о 07:15 · не було 2 год'" >/dev/null
+check "«Світло»: значок «Світло є» у таблетці" "waitfor has 'show c_flash:svitlo'"
+sleep 1; shot 06_svitlo
+# тривога і відбій
+A shell "cmd notification post -t 'Повітряна тривога' alert1 'Київська область. Прямуйте до укриття'" >/dev/null
+check "тривога: розгорнулось із червоною обвідкою, потім червона таблетка" "waitfor has 'show c_alert'"
+sleep 1; shot 07_tryvoha
+A shell "cmd notification post -t 'Відбій тривоги' alert2 'Київська область'" >/dev/null
+check "відбій: червона таблетка змінилась на «Відбій»" "waitfor has 'show c_flash:allclear'"
+# щойно зроблений скриншот
+A shell input keyevent KEYCODE_SYSRQ
+check "щойно зроблений скриншот з'явився в острові" "waitfor has 'show shot:'"
+sleep 1; shot 08_skrynshot
+A shell input keyevent 4; sleep 1
 
 # поворот екрана: острів біля камери збоку
 A shell am start -W -a android.settings.SETTINGS >/dev/null 2>&1; sleep 2

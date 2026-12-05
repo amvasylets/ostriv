@@ -68,6 +68,8 @@ final class IslandWindow {
     private int kind = HIDDEN;
     private String id = "", geoSig = "";
     String anim = "iphone", size = "tight";
+    /** Вигляд наступного показу: колір тла, обвідка (тривога), ширша таблетка (гучність). Скидається після показу. */
+    int nextBg = Color.BLACK, nextStroke = 0, nextWidth = 0;
 
     IslandWindow(Context c, WindowManager wm, Host h) {
         this.ctx = c;
@@ -90,6 +92,8 @@ final class IslandWindow {
                     if (kind == EXPANDED) host.onOutside();
                     return false;
                 }
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN)
+                    Log.i(IslandService.TAG, "touch " + kind + " " + (int) ev.getRawX() + "," + (int) ev.getRawY());
                 if (kind != EXPANDED) {
                     gd.onTouchEvent(ev);
                     return true;
@@ -182,6 +186,7 @@ final class IslandWindow {
         int pillH = Math.max(dp(34), (g.side == TOP ? g.cam.height() : g.cam.width()) + dp(14));
         int camAcross = g.side == TOP ? g.cam.width() : g.cam.height();
         int pillW = "wide".equals(size) ? Math.max(dp(240), camAcross + dp(170)) : Math.max(dp(200), camAcross + dp(140));
+        if (nextWidth > 0) pillW = Math.max(pillW, Math.min(nextWidth, g.sw - dp(8)));
         FrameLayout f = new FrameLayout(ctx);
         int x, y, aStart, bEnd;
         if (g.side == TOP) {
@@ -256,7 +261,15 @@ final class IslandWindow {
         int ch = h == ViewGroup.LayoutParams.WRAP_CONTENT ? ViewGroup.LayoutParams.WRAP_CONTENT : h;
         card.setLayoutParams(new FrameLayout.LayoutParams(w, ch));
         card.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ch == ViewGroup.LayoutParams.WRAP_CONTENT ? ViewGroup.LayoutParams.WRAP_CONTENT : ViewGroup.LayoutParams.MATCH_PARENT));
-        card.setBackground(newKind == IDLE ? null : Ui.round(Color.BLACK, radius));
+        if (newKind == IDLE) card.setBackground(null);
+        else {
+            android.graphics.drawable.GradientDrawable bg = Ui.round(nextBg, radius);
+            if (nextStroke != 0) bg.setStroke(dp(1.5f), nextStroke);
+            card.setBackground(bg);
+        }
+        nextBg = Color.BLACK;
+        nextStroke = 0;
+        nextWidth = 0;
         if (newKind != IDLE) Ui.clipRound(card, radius);
         else card.setClipToOutline(false);
         lp.flags = baseFlags(expanded);
@@ -279,7 +292,7 @@ final class IslandWindow {
         kind = newKind;
         id = newId;
         geoSig = g.sig();
-        Log.i(IslandService.TAG, "show " + newId);
+        Log.i(IslandService.TAG, "show " + newId + " @" + x + "," + y + " " + w + "x" + h);
         if (newKind != IDLE && (changedKind || fromW == 0)) animate(fromW, fromH, g.cam.centerX() - x, g.cam.centerY() - y);
     }
 

@@ -8,6 +8,21 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.RemoteInput;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.database.ContentObserver;
+import android.database.Cursor;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.os.Environment;
+import android.util.Size;
+import android.widget.FrameLayout;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -106,6 +121,21 @@ public class IslandService extends AccessibilityService
     private boolean seeking;
     private final List<View> bars = new ArrayList<>();
 
+    // додаткові функції
+    private Item nav, alertItem;
+    private boolean navExpanded, alertOn, extrasReady;
+    private long navExpandedUntil, alertUntil, tUntil, volUntil, shotUntil, headAt, lastShotId = -1;
+    private String tKind = "", tText = "";
+    private int tIcon, tIconColor, tTextColor, volPct, headBattery = -1;
+    private View volFill;
+    private TextView volText;
+    private ImageView volIcon;
+    private Uri shotUri;
+    private Bitmap shotBmp;
+    private ContentObserver shotObs;
+    private AudioDeviceCallback audioCb;
+    private ConnectivityManager.NetworkCallback vpnCb;
+
     // ---------------- життєвий цикл ----------------
 
     @Override protected void onServiceConnected() {
@@ -137,6 +167,7 @@ public class IslandService extends AccessibilityService
         registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
         dm.registerDisplayListener(displayL, h);
         setupTorch();
+        setupExtras();
         Prefs.get(this).registerOnSharedPreferenceChangeListener(this);
         started = true;
         onListenerReady();
@@ -176,6 +207,10 @@ public class IslandService extends AccessibilityService
         try { if (msm != null) msm.removeOnActiveSessionsChangedListener(sessionsL); } catch (Throwable ignored) {}
         try { if (media != null) media.unregisterCallback(mediaCb); } catch (Throwable ignored) {}
         try { Prefs.get(this).unregisterOnSharedPreferenceChangeListener(this); } catch (Throwable ignored) {}
+        try { unregisterReceiver(rx2); } catch (Throwable ignored) {}
+        try { if (audioCb != null) getSystemService(AudioManager.class).unregisterAudioDeviceCallback(audioCb); } catch (Throwable ignored) {}
+        try { if (vpnCb != null) getSystemService(ConnectivityManager.class).unregisterNetworkCallback(vpnCb); } catch (Throwable ignored) {}
+        try { if (shotObs != null) getContentResolver().unregisterContentObserver(shotObs); } catch (Throwable ignored) {}
         h.removeCallbacksAndMessages(null);
         if (win != null) win.remove();
         restoreRinger();
@@ -304,6 +339,18 @@ public class IslandService extends AccessibilityService
             render();
             return;
         }
+        if (it.type == Item.NAV) {
+            if (!Prefs.b(this, Prefs.NAV)) return;
+            boolean first = nav == null;
+            nav = it;
+            if (first) {
+                navExpanded = true;
+                navExpandedUntil = SystemClock.uptimeMillis() + 6000;
+                tick();
+            }
+            render();
+            return;
+        }
         // звичайне повідомлення
         if (!Prefs.b(this, Prefs.NOTIF_SHOW)) return;
         if ("android".equals(pkg) || "com.android.systemui".equals(pkg)) return;
@@ -320,6 +367,7 @@ public class IslandService extends AccessibilityService
             }
             return;
         }
+        detectSpecial(it);
         pending.remove(it.key);
         pending.put(it.key, it);
         long now = SystemClock.uptimeMillis();
@@ -339,6 +387,7 @@ public class IslandService extends AccessibilityService
         if (callIn != null && key.equals(callIn.key)) { callIn = null; restoreRinger(); }
         if (callOn != null && key.equals(callOn.key)) { callOn = null; restoreRinger(); }
         if (timer != null && key.equals(timer.key)) timer = null;
+        if (nav != null && key.equals(nav.key)) { nav = null; navExpanded = false; }
         pending.remove(key);
         seen.remove(key);
         if (expanded != null && key.equals(expanded.key) && !hold) collapseNotif();
@@ -357,6 +406,9 @@ public class IslandService extends AccessibilityService
             long now = SystemClock.uptimeMillis();
             if (expanded != null && !hold && now >= expandedUntil) collapseNotif();
             if (!pending.isEmpty() && now >= pendingUntil) pending.clear();
+            if (shotUri != null && now >= shotUntil) shotUri = null;
+            if (navExpanded && now >= navExpandedUntil) navExpanded = false;
+            if (alertOn && now >= alertUntil) alertOn = false;
             render();
             tick();
         }
@@ -368,6 +420,11 @@ public class IslandService extends AccessibilityService
         if (expanded != null && !hold) next = Math.min(next, expandedUntil);
         if (!pending.isEmpty()) next = Math.min(next, pendingUntil);
         if (chargingUntil > now) next = Math.min(next, chargingUntil);
+        if (tUntil > now) next = Math.min(next, tUntil);
+        if (volUntil > now) next = Math.min(next, volUntil);
+        if (shotUri != null) next = Math.min(next, shotUntil);
+        if (navExpanded) next = Math.min(next, navExpandedUntil);
+        if (alertOn) next = Math.min(next, alertUntil);
         if (next != Long.MAX_VALUE) h.postDelayed(tickR, Math.max(50, next - now + 20));
     }
 
@@ -538,14 +595,20 @@ public class IslandService extends AccessibilityService
         long now = SystemClock.uptimeMillis();
 
         if (callIn != null && !locked && Prefs.b(this, Prefs.CALLS)) { showCall(g); return; }
+        if (shotUri != null && now < shotUntil && !locked) { showShot(g); return; }
         if (expanded != null && !locked) { showNotif(g); return; }
         boolean mediaOk = mediaVisible();
         if (mediaOk && (mediaExpanded || (locked && !lockMediaCollapsed))) { showMedia(g); return; }
         mediaExpanded = false;
+        if (nav != null && navExpanded && now < navExpandedUntil && !locked) { showNav(g); return; }
 
+        if (now < volUntil) { compactVolume(g); return; }
         if (callOn != null) { compactCall(g); return; }
+        if (alertOn && now < alertUntil && Prefs.b(this, Prefs.ALERTS)) { compactAlert(g); return; }
+        if (now < tUntil) { compactFlash(g); return; }
         if (now < chargingUntil) { compactIcon(g, "charge:" + chargingPct, R.drawable.ic_bolt, Ui.GREEN, chargingPct + "%"); return; }
         if (torchOn) { compactIcon(g, "torch", R.drawable.ic_torch, Ui.YELLOW, "Увімкнено"); return; }
+        if (nav != null && Prefs.b(this, Prefs.NAV)) { compactNav(g); return; }
         if (timer != null) { compactTimer(g); return; }
         if (!pending.isEmpty() && !locked) { compactNotif(g); return; }
         if (mediaOk) { compactMedia(g); return; }
@@ -637,6 +700,7 @@ public class IslandService extends AccessibilityService
             addBtn(btns, o);
         }
         if (btns.getChildCount() > 0) col.addView(btns, topGap(10));
+        if (it.alert == 1) win.nextStroke = Ui.RED;
         win.expanded(id, g, col);
     }
 
@@ -1151,6 +1215,29 @@ public class IslandService extends AccessibilityService
             case "c_torch":
                 toggleTorch();
                 return;
+            case "c_nav":
+                navExpanded = true;
+                navExpandedUntil = SystemClock.uptimeMillis() + 8000;
+                render();
+                tick();
+                return;
+            case "c_alert":
+                if (alertItem != null) {
+                    pending.put(alertItem.key, alertItem);
+                    showExpanded(alertItem);
+                }
+                return;
+            case "c_vol":
+                try {
+                    getSystemService(AudioManager.class).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI);
+                } catch (Throwable ignored) {}
+                volUntil = 0;
+                render();
+                return;
+            case "c_flash":
+                if ("svitlo".equals(tKind) && lastPending() != null) { showExpanded(lastPending()); return; }
+                doAction(Prefs.s(this, Prefs.TAP1));
+                return;
             default:
                 doAction(Prefs.s(this, Prefs.TAP1));
         }
@@ -1168,6 +1255,8 @@ public class IslandService extends AccessibilityService
 
     @Override public void onOutside() {
         if (callIn != null && !locked) return;           // вхідний дзвінок не ховаємо випадково
+        if ("shot".equals(compactKind)) { shotUri = null; render(); return; }
+        if ("nav".equals(compactKind)) { navExpanded = false; render(); return; }
         if (expanded != null) {
             if (hold) {                                   // набирали відповідь — просто ховаємо клавіатуру
                 hold = false;
@@ -1183,12 +1272,19 @@ public class IslandService extends AccessibilityService
     }
 
     @Override public void onUserTouch() {
-        if (expanded != null) hold = true;
+        if ("shot".equals(compactKind)) shotUntil = SystemClock.uptimeMillis() + 15000;
+        else if ("nav".equals(compactKind)) navExpandedUntil = SystemClock.uptimeMillis() + 10000;
+        else if (expanded != null) hold = true;
+        tick();
     }
 
     /** Свайпи: вліво — очистити, вправо — наступне повідомлення, вниз — відкрити острів, вгору — згорнути. */
     @Override public void onSwipe(int dir) {
         Log.i(TAG, "swipe " + dir + " on " + compactKind);
+        if ("c_alert".equals(compactKind) && dir == IslandWindow.SW_LEFT) { alertOn = false; render(); return; }
+        if ("shot".equals(compactKind) && (dir == IslandWindow.SW_UP || dir == IslandWindow.SW_LEFT)) { shotUri = null; render(); return; }
+        if ("nav".equals(compactKind) && dir == IslandWindow.SW_UP) { navExpanded = false; render(); return; }
+        if ("c_nav".equals(compactKind) && dir == IslandWindow.SW_DOWN) { onTap(); return; }
         boolean notif = "notif".equals(compactKind) || "c_notif".equals(compactKind);
         if (notif) {
             Item cur = expanded != null ? expanded : lastPending();
@@ -1311,6 +1407,399 @@ public class IslandService extends AccessibilityService
             Vibrator v = vm == null ? null : vm.getDefaultVibrator();
             if (v != null) v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK));
         } catch (Throwable ignored) {}
+    }
+
+    // ---- додаткові функції ----
+
+    private void setupExtras() {
+        try {
+            IntentFilter f = new IntentFilter();
+            f.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
+            f.addAction("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED");
+            registerReceiver(rx2, f, Context.RECEIVER_EXPORTED);
+        } catch (Throwable t) { Log.w(TAG, "rx2", t); }
+        try {
+            audioCb = new AudioDeviceCallback() {
+                @Override public void onAudioDevicesAdded(AudioDeviceInfo[] ds) { headphones(ds, true); }
+                @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] ds) { headphones(ds, false); }
+            };
+            getSystemService(AudioManager.class).registerAudioDeviceCallback(audioCb, h);
+        } catch (Throwable t) { Log.w(TAG, "audio cb", t); }
+        try {
+            vpnCb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) {
+                    if (extrasReady && Prefs.b(IslandService.this, Prefs.VPN))
+                        flash("vpn", R.drawable.ic_key, Ui.GREEN, "VPN увімкнено", Ui.GREEN, 4000);
+                }
+                @Override public void onLost(Network n) {
+                    if (extrasReady && Prefs.b(IslandService.this, Prefs.VPN))
+                        flash("vpn", R.drawable.ic_key, 0xFF8E8E93, "VPN вимкнено", 0xFFC7C7CC, 3000);
+                }
+            };
+            NetworkRequest req = new NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+                    .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build();
+            getSystemService(ConnectivityManager.class).registerNetworkCallback(req, vpnCb, h);
+        } catch (Throwable t) { Log.w(TAG, "vpn cb", t); }
+        try {
+            shotObs = new ContentObserver(h) {
+                @Override public void onChange(boolean self, Uri uri) {
+                    h.removeCallbacks(shotR);
+                    h.postDelayed(shotR, 700);
+                }
+            };
+            getContentResolver().registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, shotObs);
+        } catch (Throwable t) { Log.w(TAG, "shot observer", t); }
+        // перші події після запуску — це стан «як є», а не зміни
+        h.postDelayed(new Runnable() { @Override public void run() { extrasReady = true; } }, 3000);
+    }
+
+    /** Короткий показ у таблетці (світло, навушники, режим звуку, VPN, відбій). */
+    private void flash(String kind, int icon, int iconColor, String text, int textColor, long ms) {
+        tKind = kind;
+        tIcon = icon;
+        tIconColor = iconColor;
+        tText = text;
+        tTextColor = textColor;
+        tUntil = SystemClock.uptimeMillis() + ms;
+        render();
+        tick();
+    }
+
+    /** Тривога, відбій, «Світло» — за словами в сповіщенні. */
+    private void detectSpecial(Item it) {
+        String low = it.lower();
+        String title = it.title == null ? "" : it.title.toString().toLowerCase(java.util.Locale.ROOT);
+        if (Prefs.b(this, Prefs.ALERTS)) {
+            if (low.contains("відбій")) {
+                it.alert = 2;
+                alertOn = false;
+                flash("allclear", R.drawable.ic_alert, Ui.GREEN, "Відбій", Ui.GREEN, 10000);
+            } else if (title.contains("тривог") || low.contains("повітряна тривога") || low.contains("air raid")) {
+                it.alert = 1;
+                alertOn = true;
+                alertItem = it;
+                alertUntil = SystemClock.uptimeMillis() + 3 * 3600000L;
+            }
+        }
+        if (Prefs.b(this, Prefs.SVITLO)) {
+            if (low.contains("світло зникло") || low.contains("немає світла") || low.contains("світла немає"))
+                flash("svitlo", R.drawable.ic_bulb_off, 0xFF8E8E93, "Немає світла", 0xFFC7C7CC, 30000);
+            else if (low.contains("світло з'явил") || low.contains("світло є"))
+                flash("svitlo", R.drawable.ic_bulb, Ui.YELLOW, "Світло є", Ui.GREEN, 30000);
+        }
+    }
+
+    private final BroadcastReceiver rx2 = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (AudioManager.RINGER_MODE_CHANGED_ACTION.equals(i.getAction())) {
+                if (isInitialStickyBroadcast() || !extrasReady || !Prefs.b(IslandService.this, Prefs.RINGER)) return;
+                int m = i.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1);
+                if (m == AudioManager.RINGER_MODE_SILENT) flash("ring", R.drawable.ic_bell_off, Ui.ORANGE, "Без звуку", Ui.ORANGE, 2500);
+                else if (m == AudioManager.RINGER_MODE_VIBRATE) flash("ring", R.drawable.ic_vibrate, Ui.WHITE, "Вібро", Ui.WHITE, 2500);
+                else if (m == AudioManager.RINGER_MODE_NORMAL) flash("ring", R.drawable.ic_bell, Ui.WHITE, "Дзвінок", Ui.WHITE, 2500);
+            } else {
+                int lvl = i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1);
+                if (lvl < 0 || lvl > 100) return;
+                // заряд показуємо лише щойно підключених навушників (а не годинника чи браслета)
+                if (SystemClock.uptimeMillis() - headAt < 15000) {
+                    headBattery = lvl;
+                    if ("head".equals(tKind) && tUntil > SystemClock.uptimeMillis())
+                        flash("head", R.drawable.ic_headphones, Ui.WHITE, lvl + "%", Ui.GREEN, 5000);
+                }
+            }
+        }
+    };
+
+    private void headphones(AudioDeviceInfo[] ds, boolean added) {
+        if (!extrasReady || !Prefs.b(this, Prefs.HEADPHONES) || ds == null) return;
+        for (AudioDeviceInfo d : ds) {
+            int t = d.getType();
+            boolean head = d.isSink() && (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                    || t == AudioDeviceInfo.TYPE_USB_HEADSET);
+            if (!head) continue;
+            if (added) {
+                headAt = SystemClock.uptimeMillis();
+                headBattery = -1;
+                flash("head", R.drawable.ic_headphones, Ui.WHITE, "Підключено", Ui.GREEN, 5000);
+            } else {
+                flash("head_off", R.drawable.ic_headphones, 0xFF8E8E93, "Відключено", 0xFFC7C7CC, 2500);
+            }
+            return;
+        }
+    }
+
+    /** Кнопки гучності: смужка в острові замість стандартної панелі (під час дзвінка — як завжди). */
+    @Override protected boolean onKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
+        if (!started || !screenOn || callIn != null || !Prefs.b(this, Prefs.ENABLED) || !Prefs.b(this, Prefs.VOLUME)) return false;
+        try {
+            AudioManager am = getSystemService(AudioManager.class);
+            if (am.getMode() != AudioManager.MODE_NORMAL) return false;
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                        k == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+                int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                int v = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                volPct = max > 0 ? Math.round(v * 100f / max) : 0;
+                volUntil = SystemClock.uptimeMillis() + 1800;
+                render();
+                tick();
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void compactVolume(IslandWindow.Geo g) {
+        compactKind = "c_vol";
+        if (win.current("c_vol", g) && volFill != null) { updateVol(); return; }
+        volIcon = Ui.image(this, null, Ui.dp(this, 20));
+        LinearLayout r = Ui.row(this);
+        FrameLayout track = new FrameLayout(this);
+        track.setBackground(Ui.round(0xFF3A3A3C, Ui.dp(this, 3)));
+        volFill = new View(this);
+        volFill.setBackground(Ui.round(Ui.WHITE, Ui.dp(this, 3)));
+        track.addView(volFill, new FrameLayout.LayoutParams(0, Ui.dp(this, 6)));
+        r.addView(track, new LinearLayout.LayoutParams(Ui.dp(this, 76), Ui.dp(this, 6)));
+        volText = Ui.oneLine(this, "", 13, Ui.WHITE, true);
+        volText.setGravity(Gravity.END);
+        volText.setMinWidth(Ui.dp(this, 38));
+        LinearLayout.LayoutParams tl = Ui.wrap();
+        tl.leftMargin = Ui.dp(this, 8);
+        r.addView(volText, tl);
+        updateVol();
+        win.nextWidth = Ui.dp(this, 260);
+        win.compact("c_vol", g, volIcon, r);
+    }
+
+    private void updateVol() {
+        volIcon.setImageDrawable(Ui.icon(this, volPct == 0 ? R.drawable.ic_volume_off : R.drawable.ic_volume, Ui.WHITE));
+        setW(volFill, Ui.dp(this, 76) * volPct / 100);
+        volText.setText(volPct + "%");
+    }
+
+    private static void setW(View v, int w) {
+        android.view.ViewGroup.LayoutParams p = v.getLayoutParams();
+        p.width = Math.max(0, w);
+        v.setLayoutParams(p);
+    }
+
+    private void compactAlert(IslandWindow.Geo g) {
+        compactKind = "c_alert";
+        if (win.current("c_alert", g)) return;
+        win.nextBg = 0xFF3B0D0C;
+        win.nextStroke = Ui.RED;
+        win.compact("c_alert", g, Ui.image(this, Ui.icon(this, R.drawable.ic_alert, Ui.RED), Ui.dp(this, 20)),
+                Ui.oneLine(this, "Тривога", 14, 0xFFFF6961, true));
+    }
+
+    private void compactFlash(IslandWindow.Geo g) {
+        String id = "c_flash:" + tKind + ":" + tText;
+        compactKind = "c_flash";
+        if (win.current(id, g)) return;
+        win.compact(id, g, Ui.image(this, Ui.icon(this, tIcon, tIconColor), Ui.dp(this, 19)),
+                Ui.oneLine(this, tText, 13, tTextColor, true));
+    }
+
+    private void compactNav(IslandWindow.Geo g) {
+        String id = "c_nav:" + nav.title;
+        compactKind = "c_nav";
+        if (win.current(id, g)) return;
+        View a = nav.avatar != null ? Ui.image(this, nav.avatar, Ui.dp(this, 22))
+                : Ui.image(this, Ui.icon(this, R.drawable.ic_nav, Ui.BLUE), Ui.dp(this, 20));
+        TextView b = Ui.oneLine(this, nav.title != null ? nav.title : "Навігація", 14, Ui.WHITE, true);
+        b.setMaxWidth(Ui.dp(this, 92));
+        win.compact(id, g, a, b);
+    }
+
+    private void showNav(IslandWindow.Geo g) {
+        final Item it = nav;
+        String id = "nav:" + it.key + ":" + it.title + ":" + it.text + ":" + it.sub;
+        compactKind = "nav";
+        if (win.current(id, g)) return;
+        LinearLayout col = Ui.col(this);
+        LinearLayout head = Ui.row(this);
+        head.addView(Ui.oneLine(this, "Навігація", 12, Ui.GREY, false), Ui.weight(1));
+        head.addView(Ui.space(this, win.headerGap(g), 1));
+        TextView app = Ui.oneLine(this, it.app, 12, Ui.GREY, false);
+        app.setGravity(Gravity.END);
+        head.addView(app, Ui.weight(1));
+        head.setMinimumHeight(Ui.dp(this, 28));
+        col.addView(head, Ui.matchWrap());
+
+        LinearLayout row = Ui.row(this);
+        FrameLayout box = new FrameLayout(this);
+        box.setBackground(Ui.round(Ui.BLUE, Ui.dp(this, 16)));
+        ImageView arrow = new ImageView(this);
+        arrow.setImageDrawable(it.avatar != null ? it.avatar : Ui.icon(this, R.drawable.ic_nav, Ui.WHITE));
+        arrow.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        box.addView(arrow, new FrameLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36), Gravity.CENTER));
+        row.addView(box, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 60)));
+        LinearLayout names = Ui.col(this);
+        names.addView(Ui.oneLine(this, it.title != null ? it.title : "Навігація", 26, Ui.WHITE, true));
+        if (!Item.empty(it.text)) {
+            TextView t = Ui.text(this, it.text, 15, Ui.TEXT, false);
+            t.setMaxLines(2);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            t.setPadding(0, Ui.dp(this, 4), 0, 0);
+            names.addView(t);
+        }
+        LinearLayout.LayoutParams nl = Ui.weight(1);
+        nl.leftMargin = Ui.dp(this, 14);
+        row.addView(names, nl);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { sendPi(it.content, null); navExpanded = false; render(); }
+        });
+        col.addView(row, topGap(10));
+        if (!Item.empty(it.sub)) {
+            View line = new View(this);
+            line.setBackgroundColor(0xFF2C2C2E);
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1)));
+            ll.topMargin = Ui.dp(this, 12);
+            col.addView(line, ll);
+            TextView sub = Ui.oneLine(this, it.sub, 13, Ui.GREY, false);
+            sub.setPadding(0, Ui.dp(this, 10), 0, 0);
+            col.addView(sub);
+        }
+        win.expanded(id, g, col);
+    }
+
+    private final Runnable shotR = new Runnable() { @Override public void run() { checkShot(); } };
+
+    /** Щойно зроблений скриншот — показати в острові. */
+    private void checkShot() {
+        if (!started || !Prefs.b(this, Prefs.SHOT_PREVIEW) || !Environment.isExternalStorageManager()) return;
+        final ContentResolver cr = getContentResolver();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                long id = -1;
+                Uri coll = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                String sel = MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ? AND " + MediaStore.MediaColumns.DATE_ADDED + " >= ?";
+                String[] args = {"%Screenshots%", String.valueOf(System.currentTimeMillis() / 1000 - 20)};
+                try (Cursor c = cr.query(coll, new String[]{MediaStore.MediaColumns._ID}, sel, args,
+                        MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
+                    if (c != null && c.moveToFirst()) id = c.getLong(0);
+                } catch (Throwable t) {
+                    Log.w(TAG, "shot query", t);
+                }
+                if (id < 0 || id == lastShotId) return;
+                final long fid = id;
+                final Uri u = ContentUris.withAppendedId(coll, id);
+                final Bitmap b;
+                try {
+                    b = cr.loadThumbnail(u, new Size(720, 1440), null);
+                } catch (Throwable t) {
+                    return;   // файл ще записується — прийде наступна подія
+                }
+                h.post(new Runnable() {
+                    @Override public void run() {
+                        if (fid == lastShotId) return;
+                        lastShotId = fid;
+                        shotUri = u;
+                        shotBmp = b;
+                        shotUntil = SystemClock.uptimeMillis() + 7000;
+                        if (win != null) win.forceRebuild();
+                        render();
+                        tick();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void showShot(IslandWindow.Geo g) {
+        String id = "shot:" + lastShotId;
+        compactKind = "shot";
+        if (win.current(id, g)) return;
+        LinearLayout col = Ui.col(this);
+        LinearLayout head = Ui.row(this);
+        head.addView(Ui.oneLine(this, "Знімок екрана", 12, Ui.GREY, false), Ui.weight(1));
+        head.addView(Ui.space(this, win.headerGap(g), 1));
+        TextView now = Ui.oneLine(this, "щойно", 12, Ui.GREY, false);
+        now.setGravity(Gravity.END);
+        head.addView(now, Ui.weight(1));
+        head.setMinimumHeight(Ui.dp(this, 28));
+        col.addView(head, Ui.matchWrap());
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(shotBmp);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setBackground(Ui.round(Ui.BTN, Ui.dp(this, 18)));
+        iv.setContentDescription("Мініатюра скриншота");
+        Ui.clipRound(iv, Ui.dp(this, 18));
+        iv.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openShot(); } });
+        col.addView(iv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, g.landscape ? 150 : 260)));
+        LinearLayout btns = Ui.row(this);
+        Button share = Ui.pillButton(this, "Поділитися");
+        share.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { shareShot(); } });
+        addBtn(btns, share);
+        Button del = Ui.pillButton(this, "Видалити");
+        del.setTextColor(0xFFFF6961);
+        del.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { deleteShot(); } });
+        addBtn(btns, del);
+        Button open = Ui.pillButton(this, "Відкрити");
+        open.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openShot(); } });
+        addBtn(btns, open);
+        col.addView(btns, topGap(10));
+        win.expanded(id, g, col);
+    }
+
+    private void shareShot() {
+        Uri u = shotUri;
+        shotUri = null;
+        render();
+        if (u == null) return;
+        try {
+            Intent s = new Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, u);
+            s.setClipData(ClipData.newRawUri("", u));
+            s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent ch = Intent.createChooser(s, "Поділитися скриншотом");
+            ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(ch);
+        } catch (Throwable t) {
+            Log.w(TAG, "share", t);
+            toast("Не вдалося поділитися");
+        }
+    }
+
+    private void openShot() {
+        Uri u = shotUri;
+        shotUri = null;
+        render();
+        if (u == null) return;
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(u, "image/*");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(i);
+        } catch (Throwable t) {
+            Log.w(TAG, "open shot", t);
+        }
+    }
+
+    private void deleteShot() {
+        final Uri u = shotUri;
+        shotUri = null;
+        render();
+        if (u == null) return;
+        final ContentResolver cr = getContentResolver();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String msg;
+                try {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.IS_TRASHED, 1);
+                    msg = cr.update(u, v, null, null) > 0 ? "Скриншот у кошику" : null;
+                    if (msg == null) msg = cr.delete(u, null, null) > 0 ? "Скриншот видалено" : "Не вдалося видалити";
+                } catch (Throwable t) {
+                    msg = "Не вдалося видалити";
+                }
+                final String m = msg;
+                h.post(new Runnable() { @Override public void run() { toast(m); } });
+            }
+        }).start();
     }
 
     // ---- ліхтарик ----

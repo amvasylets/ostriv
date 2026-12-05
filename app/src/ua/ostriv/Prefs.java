@@ -40,6 +40,15 @@ final class Prefs {
     static final String LANDSCAPE = "landscape";
     static final String SIZE = "size";
     static final String ANIM = "anim";
+    // додаткові функції
+    static final String NAV = "x_nav";
+    static final String ALERTS = "x_alerts";
+    static final String SVITLO = "x_svitlo";
+    static final String VOLUME = "x_volume";
+    static final String HEADPHONES = "x_headphones";
+    static final String RINGER = "x_ringer";
+    static final String SHOT_PREVIEW = "x_shot";
+    static final String VPN = "x_vpn";
 
     static final String[][] TEXT_LINES_OPT = {{"3", "3 рядки"}, {"6", "6 рядків"}, {"all", "Весь текст"}};
     static final String[][] SHADE_OPT = {{"never", "Ніколи"}, {"lock", "На заблокованому екрані"}, {"always", "Завжди"}};

@@ -11,6 +11,10 @@
     <!-- ховати стандартні спливаючі вікна (дає Shizuku або команда pm grant) -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- VPN увімкнено / вимкнено -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- заряд навушників -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <queries>
         <intent>
