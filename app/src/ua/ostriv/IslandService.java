@@ -1613,12 +1613,11 @@ public class IslandService extends AccessibilityService
                 b.addView(more, ml);
             }
         } else {
-            TextView c = Ui.text(this, String.valueOf(n), 11, Ui.WHITE, true);
+            // число сповіщень — просто біла цифра, без кружечка
+            TextView c = Ui.text(this, String.valueOf(n), 15, Ui.WHITE, true);
             c.setGravity(Gravity.CENTER);
-            c.setMinWidth(Ui.dp(this, 18));
-            c.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
-            c.setBackground(Ui.round(Ui.BLUE, Ui.dp(this, 9)));
-            b.addView(c, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 18)));
+            c.setMinWidth(Ui.dp(this, 12));
+            b.addView(c, Ui.wrap());
         }
         a.setContentDescription(n + " сповіщень");
         if (last != null && last.alert == 1) { win.nextBg = 0xFF3B0D0C; win.nextStroke = Ui.RED; }
