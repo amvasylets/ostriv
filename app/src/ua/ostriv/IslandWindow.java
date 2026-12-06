@@ -31,7 +31,14 @@ final class IslandWindow {
         void onPulledDown();
         void onOutside();
         void onUserTouch();
+        /** Таблетка зайняла місце (null — нічого не займає). */
+        void onBounds(int kind, Rect r);
+        /** Палець веде по таблетці вбік (гучність): 0 — почали, 1 — рух, 2 — відпустили. */
+        void onDrag(int phase, float dx);
     }
+
+    static final int NORMAL = 0, NARROW = 1, WIDE = 2;
+    static final int DRAG_START = 0, DRAG_MOVE = 1, DRAG_END = 2;
 
     /** Розмір екрана і де камера (у поточному повороті). */
     static final class Geo {
@@ -66,11 +73,18 @@ final class IslandWindow {
     private final WindowManager.LayoutParams lp;
     private final GestureDetector gd;
     private float downX, downY;
-    private boolean moved;
+    private boolean moved, dragging;
+    private int zone;
+    /** Розмір таблетки з налаштувань (dp): ширина, зсув верхнього й нижнього краю, зсув убік. */
+    int sizeW = Prefs.DEF_W, sizeTop, sizeBottom, sizeX;
+    /** Наступна таблетка: вузька / звичайна / широка; чи можна вести пальцем убік (гучність у плеєрі). */
+    int nextSize = NORMAL;
+    boolean nextDrag;
+    private boolean dragMode;
     private boolean added, focusable;
     private int kind = HIDDEN;
     private String id = "", geoSig = "";
-    String anim = "iphone", size = "tight";
+    String anim = "iphone";
     /** Вигляд наступного показу: колір тла, обвідка (тривога), ширша таблетка (гучність). Скидається після показу. */
     int nextBg = Color.BLACK, nextStroke = 0, nextWidth = 0;
 
@@ -130,12 +144,31 @@ final class IslandWindow {
                 downX = ev.getRawX();
                 downY = ev.getRawY();
                 moved = false;
+                dragging = false;
+                // де торкнулися таблетки: −1 — лівий край, 1 — правий, 0 — середина
+                zone = 0;
+                if (kind == COMPACT && lp.width > dp(120)) {
+                    if (downX - lp.x < dp(44)) zone = -1;
+                    else if (lp.x + lp.width - downX < dp(44)) zone = 1;
+                }
                 Log.i(IslandService.TAG, "touch " + kind + " " + (int) downX + "," + (int) downY);
                 break;
-            case MotionEvent.ACTION_MOVE:
-                if (Math.abs(ev.getRawX() - downX) > dp(12) || Math.abs(ev.getRawY() - downY) > dp(12)) moved = true;
+            case MotionEvent.ACTION_MOVE: {
+                float mx = ev.getRawX() - downX, my = ev.getRawY() - downY;
+                if (Math.abs(mx) > dp(12) || Math.abs(my) > dp(12)) moved = true;
+                if (dragMode && kind == COMPACT && !dragging && Math.abs(mx) > dp(10) && Math.abs(mx) > Math.abs(my) * 1.2f) {
+                    dragging = true;
+                    moved = true;
+                    host.onDrag(DRAG_START, mx);
+                } else if (dragging) host.onDrag(DRAG_MOVE, mx);
                 break;
+            }
             case MotionEvent.ACTION_UP:
+                if (dragging) {
+                    dragging = false;
+                    host.onDrag(DRAG_END, ev.getRawX() - downX);
+                    break;
+                }
                 float dx = ev.getRawX() - downX, dy = ev.getRawY() - downY;
                 int d = 0;
                 if (Math.abs(dx) > Math.abs(dy) * 1.4f && Math.abs(dx) > dp(48)) d = dx < 0 ? SW_LEFT : SW_RIGHT;
@@ -149,7 +182,10 @@ final class IslandWindow {
             case MotionEvent.ACTION_CANCEL:
                 // Рух униз від рядка стану забирає собі система (шторка). На таблетці це означає «відкрити острів».
                 Log.i(IslandService.TAG, "touch cancelled");
-                if (kind == COMPACT) {
+                if (dragging) {
+                    dragging = false;
+                    host.onDrag(DRAG_END, ev.getRawX() - downX);
+                } else if (kind == COMPACT) {
                     moved = true;
                     root.post(new Runnable() { @Override public void run() { host.onPulledDown(); } });
                 }
@@ -160,6 +196,11 @@ final class IslandWindow {
     }
 
     int kind() { return kind; }
+
+    /** Де був дотик: −1 — лівий край таблетки, 1 — правий, 0 — середина. */
+    int zone() { return zone; }
+
+    boolean dragging() { return dragging; }
 
     /** Те саме вже показано (тоді досить оновити числа, без перебудови). */
     boolean current(String newId, Geo g) {
@@ -183,6 +224,7 @@ final class IslandWindow {
         lp.height = 1;
         focusable = false;
         safeUpdate();
+        host.onBounds(HIDDEN, null);
     }
 
     void remove() {
@@ -203,28 +245,47 @@ final class IslandWindow {
 
     /** Таблетка навколо камери: a — ліворуч (або після камери в горизонталі), b — праворуч. */
     void compact(String newId, Geo g, View a, View b) {
-        int pillH = Math.max(dp(34), (g.side == TOP ? g.cam.height() : g.cam.width()) + dp(14));
-        int camAcross = g.side == TOP ? g.cam.width() : g.cam.height();
-        int pillW = "wide".equals(size) ? Math.max(dp(240), camAcross + dp(170)) : Math.max(dp(200), camAcross + dp(140));
-        if (nextWidth > 0) pillW = Math.max(pillW, Math.min(nextWidth, g.sw - dp(8)));
-        FrameLayout f = new FrameLayout(ctx);
-        int x, y, aStart, bEnd;
+        int aw = mw(a), ah = mh(a), bw = mw(b), bh = mh(b);
+        int sizeKind = nextSize;
+        nextSize = NORMAL;
+        dragMode = nextDrag;
+        nextDrag = false;
+        int pillW, pillH, x, y, aStart, bEnd;
         if (g.side == TOP) {
-            x = clamp(g.cam.centerX() - pillW / 2, dp(4), g.sw - pillW - dp(4));
-            y = Math.max(0, g.cam.centerY() - pillH / 2);
-            aStart = dp(6);
-            bEnd = dp(14);
-        } else if (g.side == LEFT) {
-            x = Math.max(0, g.cam.left - dp(7));
-            y = clamp(g.cam.centerY() - pillH / 2, 0, g.sh - pillH);
-            aStart = g.cam.right - x + dp(8);
-            bEnd = dp(14);
+            int pad = dp(5);
+            int top = g.cam.top - pad + dp(sizeTop), bottom = g.cam.bottom + pad + dp(sizeBottom);
+            y = Math.max(0, top);
+            pillH = Math.max(dp(22), bottom - y);
+            aStart = Math.max(dp(3), (pillH - ah) / 2);
+            bEnd = Math.max(dp(3), (pillH - bh) / 2);
+            int half = Math.max(aStart + aw, bEnd + bw) + dp(7);
+            int content = g.cam.width() + 2 * half;
+            pillW = sizeKind == NARROW ? content
+                    : sizeKind == WIDE ? Math.max(content, dp(sizeW + 100)) : Math.max(content, dp(sizeW));
+            if (nextWidth > 0) pillW = Math.max(pillW, nextWidth);
+            pillW = Math.min(pillW, g.sw - dp(8));
+            x = clamp(g.cam.centerX() - pillW / 2 + dp(sizeX), dp(4), g.sw - pillW - dp(4));
         } else {
-            x = Math.min(g.sw - pillW, g.cam.right + dp(7) - pillW);
+            pillH = Math.max(dp(30), g.cam.width() + dp(10));
+            aStart = Math.max(dp(3), (pillH - ah) / 2);
+            bEnd = Math.max(dp(3), (pillH - bh) / 2);
+            int camPart = g.cam.height() + dp(7) + dp(8);
+            int content = camPart + aw + dp(12) + bw + bEnd;
+            pillW = sizeKind == NARROW ? content
+                    : sizeKind == WIDE ? Math.max(content, dp(sizeW + 100)) : Math.max(content, dp(sizeW));
+            if (nextWidth > 0) pillW = Math.max(pillW, nextWidth);
+            pillW = Math.min(pillW, g.sw - dp(8));
             y = clamp(g.cam.centerY() - pillH / 2, 0, g.sh - pillH);
-            aStart = dp(8);
-            bEnd = x + pillW - g.cam.left + dp(8);
+            if (g.side == LEFT) {
+                x = Math.max(0, g.cam.left - dp(7));
+                aStart = g.cam.right - x + dp(8);
+            } else {
+                x = Math.min(g.sw - pillW, g.cam.right + dp(7) - pillW);
+                aStart = Math.max(dp(4), aStart);
+                bEnd = x + pillW - g.cam.left + dp(8);
+            }
         }
+        FrameLayout f = new FrameLayout(ctx);
         // розмір значків зберігаємо (інакше аватар займає всю таблетку)
         FrameLayout.LayoutParams la = new FrameLayout.LayoutParams(w(a), h(a), Gravity.START | Gravity.CENTER_VERTICAL);
         la.leftMargin = aStart;
@@ -233,6 +294,22 @@ final class IslandWindow {
         if (a != null) f.addView(a, la);
         if (b != null) f.addView(b, lb);
         set(f, pillW, pillH, x, y, pillH / 2f, COMPACT, newId, g, false);
+    }
+
+    private static int mw(View v) {
+        if (v == null) return 0;
+        int w = w(v);
+        if (w > 0) return w;
+        v.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return v.getMeasuredWidth();
+    }
+
+    private static int mh(View v) {
+        if (v == null) return 0;
+        int h = h(v);
+        if (h > 0) return h;
+        v.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return v.getMeasuredHeight();
     }
 
     /** Розгорнутий острів із довільним вмістом. */
@@ -313,6 +390,8 @@ final class IslandWindow {
         id = newId;
         geoSig = g.sig();
         Log.i(IslandService.TAG, "show " + newId + " @" + x + "," + y + " " + w + "x" + h);
+        if (newKind != COMPACT) dragMode = false;
+        host.onBounds(newKind, newKind == IDLE ? null : new Rect(x, y, x + w, y + (h > 0 ? h : dp(200))));
         if (newKind != IDLE && (changedKind || fromW == 0)) animate(fromW, fromH, g.cam.centerX() - x, g.cam.centerY() - y);
     }
 

@@ -15,6 +15,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- заряд навушників -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- тип мережі (4G / 5G) у своєму рядку стану -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- свій рядок стану лежить під системним (його перекривають шторка й екран блокування) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- оновлення прямо з застосунку -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <intent>
@@ -36,6 +43,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".SizeActivity" android:exported="true" android:label="Розмір і положення" />
+
         <!-- сам острів: малюється поверх усього (і на заблокованому екрані) -->
         <service android:name=".IslandService" android:exported="true" android:label="Острів"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -54,6 +63,7 @@
         </service>
 
         <receiver android:name=".CleanupReceiver" android:exported="false" />
+        <receiver android:name=".InstallReceiver" android:exported="false" />
 
         <provider android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

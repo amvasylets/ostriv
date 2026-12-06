@@ -85,11 +85,30 @@ public class MainActivity extends Activity {
         });
         setContentView(sv);
         build();
+        handleDemo(getIntent());
         try {
             Shizuku.addBinderReceivedListenerSticky(binderL);
             Shizuku.addBinderDeadListener(deadL);
             Shizuku.addRequestPermissionResultListener(permL);
         } catch (Throwable ignored) {}
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        handleDemo(i);
+    }
+
+    /** Пробний показ (для перевірки на емуляторі): am start … --es demo panel|update|notif */
+    private void handleDemo(Intent i) {
+        final String d = i == null ? null : i.getStringExtra("demo");
+        if (d == null) return;
+        i.removeExtra("demo");
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                IslandService s = IslandService.inst;
+                if (s != null) { moveTaskToBack(true); s.demo(d); }
+            }
+        }, 600);
     }
 
     @Override protected void onResume() {
@@ -156,9 +175,11 @@ public class MainActivity extends Activity {
         c.addView(switchRow("Показувати сповіщення в острові", null, Prefs.NOTIF_SHOW, 16));
         c.addView(switchRow("Ховати стандартні спливаючі", "Звичайні віконця згори не з'являються, поки острів працює", Prefs.HIDE_HEADS_UP, 16));
         c.addView(switchRow("Дзвінки в острові", "Коли телефон у руках. На заблокованому екрані дзвінок як завжди", Prefs.CALLS, 16));
+        c.addView(choiceRow("Скільки тримати розгорнутим", Prefs.POPUP, Prefs.POPUP_OPT));
         c.addView(choiceRow("Скільки тексту показувати", Prefs.TEXT_LINES, Prefs.TEXT_LINES_OPT));
         c.addView(switchRow("Показувати картинки", null, Prefs.SHOW_IMAGES, 16));
         c.addView(switchRow("Швидка відповідь", null, Prefs.QUICK_REPLY, 16));
+        c.addView(switchRow("«Не турбувати» — не розгортати", "Лише таблетка з числом нових. Тривогу показує завжди", Prefs.DND_QUIET, 16));
         c.addView(appsRow());
         divide(c);
         list.addView(c, gap(8));
@@ -171,16 +192,18 @@ public class MainActivity extends Activity {
         c.addView(switchRow("Перемотування", "Повзунок у розгорнутому плеєрі", Prefs.MEDIA_SEEK, 16));
         divide(c);
         list.addView(c, gap(8));
+        list.addView(note("Таблетка з музикою: ◀◀ і ▶▶ на краях — попередня й наступна пісня, дотик посередині — пауза, затисни й веди вправо або вліво — гучність, свайп униз або довге натискання — повний плеєр, свайп угору — сховати до наступної пісні."));
 
         // Рядок стану
         section("Рядок стану");
         c = card();
+        c.addView(switchRow("Свій рядок стану", "Більші годинник і батарея з %. Праворуч лише Wi-Fi, а без нього — тип мережі (4G) і сигнал", Prefs.SB_CUSTOM, 16));
+        c.addView(switchRow("Значки сповіщень біля годинника", null, Prefs.SB_ICONS, 16));
         c.addView(choiceRow("Заборона шторки", Prefs.SHADE_BLOCK, Prefs.SHADE_OPT));
-        c.addView(switchRow("Ховати значки сповіщень", "Їх і так видно в острові", Prefs.HIDE_NOTIF_ICONS, 16));
         c.addView(switchRow("Ховати годинник", null, Prefs.HIDE_CLOCK, 16));
         divide(c);
         list.addView(c, gap(8));
-        list.addView(note("Шторку, значки й годинник острів змінює через Shizuku. Після перезавантаження телефона запусти Shizuku знову."));
+        list.addView(note("Коли острів ширший за вільне місце, права частина рядка стану ховається, а годинник лишається. Рядок стану острів змінює через Shizuku. Після перезавантаження телефона запусти Shizuku знову."));
 
         // Натискання на камеру
         section("Натискання на камеру");
@@ -188,6 +211,7 @@ public class MainActivity extends Activity {
         c.addView(choiceRow("Один дотик", Prefs.TAP1, Prefs.ACTIONS));
         c.addView(choiceRow("Подвійний дотик", Prefs.TAP2, Prefs.ACTIONS));
         c.addView(choiceRow("Довге натискання", Prefs.TAPL, Prefs.ACTIONS));
+        c.addView(switchRow("Немає сповіщень — показати всі значки", "Wi-Fi, мережа, батарея, Bluetooth, будильник, VPN, «Не турбувати», звук", Prefs.PANEL, 16));
         c.addView(switchRow("Вібрація при натисканні", null, Prefs.TAP_VIBRATE, 16));
         divide(c);
         list.addView(c, gap(8));
@@ -217,8 +241,12 @@ public class MainActivity extends Activity {
         // Вигляд
         section("Вигляд");
         c = card();
-        c.addView(choiceRow("Розмір і положення", Prefs.SIZE, Prefs.SIZE_OPT));
+        c.addView(actionRow("Розмір і положення", "Ширина, верхній і нижній край, зсув", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, SizeActivity.class)); }
+        }));
         c.addView(choiceRow("Анімація", Prefs.ANIM, Prefs.ANIM_OPT));
+        c.addView(switchRow("Ховати в повноекранних застосунках", "Відео, ігри. Дзвінки, будильник і тривогу показує завжди", Prefs.FS_HIDE, 16));
+        c.addView(appsRow("Ховати острів у застосунках", Prefs.HIDDEN_IN, "Ніде", "Острів ховається тут"));
         divide(c);
         list.addView(c, gap(8));
 
@@ -233,9 +261,22 @@ public class MainActivity extends Activity {
         c.addView(switchRow("Режим звуку", "Дзвінок, вібро або без звуку", Prefs.RINGER, 16));
         c.addView(switchRow("Щойно зроблений скриншот", "Поділитися або видалити одразу з острова", Prefs.SHOT_PREVIEW, 16));
         c.addView(switchRow("VPN", "Коли VPN вмикається або вимикається", Prefs.VPN, 16));
+        c.addView(switchRow("Будильник біля камери", "Маленька таблетка ⏰ з часом, коли будильник стоїть. Коли дзвонить — кнопки в острові", Prefs.ALARM, 16));
+        c.addView(switchRow("Низький заряд", "Попередження на 20% і 10%", Prefs.LOW_BATT, 16));
         divide(c);
         list.addView(c, gap(8));
         list.addView(note("Свайпи по острову з повідомленням: вліво — очистити, вправо — наступне, вниз або дотик — відкрити, вгору — згорнути."));
+
+        // Оновлення
+        section("Оновлення");
+        c = card();
+        updRow = (LinearLayout) actionRow("Перевірити оновлення", "Версія " + Updater.current(this), new View.OnClickListener() {
+            @Override public void onClick(View v) { checkUpdate(); }
+        });
+        c.addView(updRow);
+        c.addView(switchRow("Перевіряти самостійно", "Раз на добу. Нова версія з'явиться в острові — «Оновити» або «Пізніше»", Prefs.UPD_AUTO, 16));
+        divide(c);
+        list.addView(c, gap(8));
 
         // Повернути як було
         section("Якщо щось не так");
@@ -274,7 +315,8 @@ public class MainActivity extends Activity {
     private boolean callsOk() { return checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED; }
 
     private boolean allReady() {
-        return a11yOk() && listenerOk() && Environment.isExternalStorageManager() && callsOk() && Tweaks.canWriteSecure(this);
+        return a11yOk() && listenerOk() && Environment.isExternalStorageManager() && callsOk() && Tweaks.canWriteSecure(this)
+                && checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED && Bar.canDraw(this);
     }
 
     private void runSetup() {
@@ -414,20 +456,54 @@ public class MainActivity extends Activity {
     }
 
     private View appsRow() {
+        return appsRow("Застосунки", Prefs.EXCLUDED, "Усі", "Не показувати в острові");
+    }
+
+    private View appsRow(String title, final String key, final String none, final String dialogTitle) {
         final TextView[] val = new TextView[1];
-        View row = valueRow("Застосунки", appsLabel(), val);
+        View row = valueRow(title, appsLabel(key, none), val);
         row.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { pickApps(val[0]); }
+            @Override public void onClick(View v) { pickApps(val[0], key, none, dialogTitle); }
         });
         return row;
     }
 
-    private String appsLabel() {
-        int n = Prefs.excluded(this).size();
-        return n == 0 ? "Усі" : "Усі, крім вибраних (" + n + ")";
+    private String appsLabel(String key, String none) {
+        int n = Prefs.set(this, key).size();
+        if (n == 0) return none;
+        return Prefs.EXCLUDED.equals(key) ? "Усі, крім вибраних (" + n + ")" : "Вибрано: " + n;
     }
 
-    private void pickApps(final TextView val) {
+    private LinearLayout updRow;
+
+    private void checkUpdate() {
+        toast("Перевіряю…");
+        Updater.check(this, new Updater.Result() {
+            @Override public void done(boolean newer, final String ver, String notes, String err) {
+                if (isFinishing()) return;
+                if (err != null) { toast("Немає зв'язку з GitHub: " + err); return; }
+                if (!newer) { toast("Встановлено найновішу версію (" + Updater.current(MainActivity.this) + ")"); return; }
+                new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle("Нова версія " + ver)
+                        .setMessage(notes.isEmpty() ? "Оновити зараз?" : notes)
+                        .setPositiveButton("Оновити", new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) { install(); }
+                        })
+                        .setNegativeButton("Пізніше", null)
+                        .show();
+            }
+        });
+    }
+
+    private void install() {
+        Updater.install(this, Prefs.s(this, Prefs.UPD_URL), new Updater.Progress() {
+            @Override public void step(String text, boolean finished, boolean ok) {
+                if (!text.isEmpty()) toast(text);
+            }
+        });
+    }
+
+    private void pickApps(final TextView val, final String key, final String none, final String dialogTitle) {
         new Thread(new Runnable() {
             @Override public void run() {
                 PackageManager pm = getPackageManager();
@@ -445,7 +521,7 @@ public class MainActivity extends Activity {
                     @Override public int compare(String[] a, String[] b) { return a[1].compareToIgnoreCase(b[1]); }
                 });
                 final String[] pk = new String[rows.size()], lb = new String[rows.size()];
-                final Set<String> ex = Prefs.excluded(MainActivity.this);
+                final Set<String> ex = Prefs.set(MainActivity.this, key);
                 final boolean[] ch = new boolean[rows.size()];
                 for (int k = 0; k < rows.size(); k++) {
                     pk[k] = rows.get(k)[0];
@@ -455,7 +531,7 @@ public class MainActivity extends Activity {
                 h.post(new Runnable() {
                     @Override public void run() {
                         new AlertDialog.Builder(MainActivity.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                                .setTitle("Не показувати в острові")
+                                .setTitle(dialogTitle)
                                 .setMultiChoiceItems(lb, ch, new DialogInterface.OnMultiChoiceClickListener() {
                                     @Override public void onClick(DialogInterface d, int w, boolean v) { ch[w] = v; }
                                 })
@@ -463,8 +539,8 @@ public class MainActivity extends Activity {
                                     @Override public void onClick(DialogInterface d, int w) {
                                         ex.clear();
                                         for (int k = 0; k < pk.length; k++) if (ch[k]) ex.add(pk[k]);
-                                        Prefs.setExcluded(MainActivity.this, ex);
-                                        val.setText(appsLabel());
+                                        Prefs.setSet(MainActivity.this, key, ex);
+                                        val.setText(appsLabel(key, none));
                                     }
                                 })
                                 .setNegativeButton("Скасувати", null)

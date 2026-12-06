@@ -49,6 +49,31 @@ final class Prefs {
     static final String RINGER = "x_ringer";
     static final String SHOT_PREVIEW = "x_shot";
     static final String VPN = "x_vpn";
+    static final String ALARM = "x_alarm";
+    static final String LOW_BATT = "x_lowbatt";
+    // свій рядок стану
+    static final String SB_CUSTOM = "sb_custom";
+    static final String SB_ICONS = "sb_icons";
+    // розмір і положення таблетки (dp)
+    static final String SIZE_W = "size_w";
+    static final String SIZE_TOP = "size_top";
+    static final String SIZE_BOTTOM = "size_bottom";
+    static final String SIZE_X = "size_x";
+    // поведінка
+    static final String PANEL = "tap_panel";
+    static final String POPUP = "popup_sec";
+    static final String DND_QUIET = "dnd_quiet";
+    static final String FS_HIDE = "fs_hide";
+    static final String HIDDEN_IN = "hidden_in_apps";
+    // оновлення
+    static final String UPD_AUTO = "upd_auto";
+    static final String UPD_VER = "upd_ver";
+    static final String UPD_URL = "upd_url";
+    static final String UPD_NOTES = "upd_notes";
+    static final String UPD_CHECKED = "upd_checked";
+    static final String UPD_LATER = "upd_later";
+
+    static final int DEF_W = 150;
 
     static final String[][] TEXT_LINES_OPT = {{"3", "3 рядки"}, {"6", "6 рядків"}, {"all", "Весь текст"}};
     static final String[][] SHADE_OPT = {{"never", "Ніколи"}, {"lock", "На заблокованому екрані"}, {"always", "Завжди"}};
@@ -58,7 +83,7 @@ final class Prefs {
             {"quick_settings", "Швидкі налаштування"}, {"play_pause", "Пауза / відтворення"},
             {"camera", "Відкрити камеру"}, {"none", "Нічого"}};
     static final String[][] DAYS_OPT = {{"1", "1 день"}, {"3", "3 дні"}, {"7", "7 днів"}, {"14", "14 днів"}, {"30", "30 днів"}};
-    static final String[][] SIZE_OPT = {{"tight", "Точно навколо камери"}, {"wide", "Ширший"}};
+    static final String[][] POPUP_OPT = {{"4", "4 секунди"}, {"7", "7 секунд"}, {"12", "12 секунд"}, {"20", "20 секунд"}};
     static final String[][] ANIM_OPT = {{"iphone", "Як в iPhone"}, {"fast", "Швидка"}, {"none", "Без анімації"}};
 
     private Prefs() {}
@@ -97,18 +122,42 @@ final class Prefs {
             case TAP2: return "torch";
             case TAPL: return "screenshot";
             case SHOTS_DAYS: return "7";
-            case SIZE: return "tight";
+            case POPUP: return "7";
             case ANIM: return "iphone";
             default: return "";
         }
     }
 
+    static int i(Context c, String k) {
+        return get(c).getInt(k, SIZE_W.equals(k) ? DEF_W : 0);
+    }
+
+    static void put(Context c, String k, int v) {
+        get(c).edit().putInt(k, v).apply();
+    }
+
+    static long l(Context c, String k) {
+        return get(c).getLong(k, 0);
+    }
+
+    static void put(Context c, String k, long v) {
+        get(c).edit().putLong(k, v).apply();
+    }
+
     static Set<String> excluded(Context c) {
-        return new HashSet<>(get(c).getStringSet(EXCLUDED, new HashSet<String>()));
+        return set(c, EXCLUDED);
     }
 
     static void setExcluded(Context c, Set<String> s) {
-        get(c).edit().putStringSet(EXCLUDED, new HashSet<>(s)).apply();
+        setSet(c, EXCLUDED, s);
+    }
+
+    static Set<String> set(Context c, String k) {
+        return new HashSet<>(get(c).getStringSet(k, new HashSet<String>()));
+    }
+
+    static void setSet(Context c, String k, Set<String> s) {
+        get(c).edit().putStringSet(k, new HashSet<>(s)).apply();
     }
 
     static String label(String[][] opts, String v) {
