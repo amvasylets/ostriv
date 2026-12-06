@@ -2,7 +2,7 @@ name: Збірка «Острів» (Android)
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
     paths: ['app/**', '.github/workflows/build.yml']
   workflow_dispatch:
 
@@ -124,7 +124,8 @@ jobs:
           } > pub/SUMMARY.txt
           cat pub/SUMMARY.txt
           # 📲 нова версія для встановлення — лише коли збірка вдалась, підписана постійним ключем і тест на емуляторі пройшов
-          if [ "${{ needs.build.outputs.ok }}" = "true" ] && [ "${{ needs.build.outputs.signed }}" = "true" ] \
+          # гілка next — лише перевірка (APK і скріни в app-build), випуск — тільки з main
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ needs.build.outputs.ok }}" = "true" ] && [ "${{ needs.build.outputs.signed }}" = "true" ] \
              && [ "${{ needs.test.result }}" = "success" ] && [ -f pub/ostriv.apk ]; then
             V="1.0.${{ github.run_number }}"
             NOTES=$(printf '%s' "$HEAD_MSG" | head -1 | cut -c1-200)
