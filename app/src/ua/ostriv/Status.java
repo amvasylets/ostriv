@@ -148,8 +148,13 @@ final class Status {
     private final BroadcastReceiver rx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             String a = i.getAction();
-            if (Intent.ACTION_BATTERY_CHANGED.equals(a)) battery(i);
-            else if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(a)) readAlarm();
+            if (Intent.ACTION_BATTERY_CHANGED.equals(a)) {
+                // цей сигнал приходить часто (температура, напруга) — реагуємо лише на зміну заряду
+                int was = battery;
+                boolean wasCh = charging;
+                battery(i);
+                if (was == battery && wasCh == charging) return;
+            } else if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(a)) readAlarm();
             changed();
         }
     };

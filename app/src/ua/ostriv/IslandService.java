@@ -308,7 +308,7 @@ public class IslandService extends AccessibilityService
      */
     private void checkFullscreen() {
         if (!started || display == null) return;
-        boolean sb = false;
+        boolean sb = false, big = false;
         try {
             Point p = new Point();
             display.getRealSize(p);
@@ -316,13 +316,30 @@ public class IslandService extends AccessibilityService
             for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
                 if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) continue;
                 w.getBoundsInScreen(r);
-                if (r.top <= 0 && r.height() > 0 && r.height() < p.y / 4 && r.width() >= p.x * 9 / 10) { sb = true; break; }
+                if (r.top <= 0 && r.height() > 0 && r.height() < p.y / 4 && r.width() >= p.x * 9 / 10) sb = true;
+                if (r.height() > p.y / 2) big = true;   // шторка, знімок екрана тощо — це не «повний екран»
             }
         } catch (Throwable t) {
             return;
         }
         if (sb) sawStatusBar = true;
-        boolean fs = sawStatusBar && !sb && screenOn && !locked;
+        long now = SystemClock.uptimeMillis();
+        boolean candidate = sawStatusBar && !sb && !big && screenOn && !locked;
+        if (!candidate) {
+            fsSince = 0;
+            if (!sb && big) return;                   // поки відкрита шторка — нічого не міняємо
+            setFullscreen(false);
+            return;
+        }
+        // рядок стану зникає й на мить, коли закривається шторка — чекаємо, чи це надовго
+        if (fsSince == 0) fsSince = now;
+        if (now - fsSince >= 650) setFullscreen(true);
+        else { h.removeCallbacks(fsR); h.postDelayed(fsR, 700 - (now - fsSince)); }
+    }
+
+    private long fsSince;
+
+    private void setFullscreen(boolean fs) {
         if (fs == fullscreen) return;
         fullscreen = fs;
         Log.i(TAG, "fullscreen " + fs);
@@ -838,8 +855,8 @@ public class IslandService extends AccessibilityService
     @Override public void onStatus() {
         if (bar != null && bar.visible()) bar.update();
         lowBattery();
-        if ("panel".equals(compactKind)) { win.forceRebuild(); render(); }
-        else if ("c_alarm".equals(compactKind) || "idle".equals(compactKind)) render();
+        // панель і таблетка будильника перебудовуються лише тоді, коли значення справді змінились (id містить значення)
+        if ("panel".equals(compactKind) || "c_alarm".equals(compactKind) || "idle".equals(compactKind)) render();
     }
 
     @Override public void onFullscreen(boolean fs) {}

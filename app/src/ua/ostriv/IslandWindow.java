@@ -394,14 +394,18 @@ final class IslandWindow {
         if (newKind != COMPACT) dragMode = false;
         host.onBounds(newKind, newKind == IDLE ? null : new Rect(x, y, x + w, y + (h > 0 ? h : dp(200))));
         if (newKind != IDLE && (changedKind || fromW == 0)) animate(fromW, fromH, g.cam.centerX() - x, g.cam.centerY() - y);
+        else card.removeCallbacks(animR);
     }
+
+    private Runnable animR;
 
     private void animate(final int fromW, final int fromH, final float px, final float py) {
         if ("none".equals(anim)) return;
         final boolean fast = "fast".equals(anim);
         final long dur = fast ? 170 : 430;
         card.setAlpha(0f);
-        card.post(new Runnable() {
+        if (animR != null) card.removeCallbacks(animR);
+        card.post(animR = new Runnable() {
             @Override public void run() {
                 int w = card.getWidth(), h = card.getHeight();
                 if (w == 0 || h == 0) { card.setAlpha(1f); return; }
