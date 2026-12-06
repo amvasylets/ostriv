@@ -37,7 +37,7 @@ final class Item {
     Notification.Action reply;
     final List<Notification.Action> actions = new ArrayList<>();
     PendingIntent content;
-    boolean autoCancel, countDown, onlyAlertOnce;
+    boolean autoCancel, countDown, onlyAlertOnce, chrono;
     PendingIntent answer, decline, hangUp;
     String phone;
 
@@ -82,6 +82,7 @@ final class Item {
         it.pkg = sbn.getPackageName();
         it.postTime = sbn.getPostTime();
         it.when = n.when;
+        it.chrono = ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false);   // для дзвінка: лічильник лише після відповіді
         it.app = appLabel(c, it.pkg);
         it.content = n.contentIntent;
         it.autoCancel = (n.flags & Notification.FLAG_AUTO_CANCEL) != 0;
