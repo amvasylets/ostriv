@@ -48,8 +48,7 @@ final class Bar {
     private SignalView sig;
     private BatteryView bat;
     private WindowManager.LayoutParams lp;
-    private boolean added, fullscreen, dark, active, sawVisible;
-    private String lastIns = "";
+    private boolean added, fullscreen, dark, active;
     private int barH;
     private Rect island;
     boolean showIcons = true, showClock = true;
@@ -101,7 +100,6 @@ final class Bar {
         if (!added) return;
         try { wm.removeViewImmediate(root); } catch (Throwable ignored) {}
         added = false;
-        if (fullscreen) { fullscreen = false; host.onFullscreen(false); }
         Log.i(IslandService.TAG, "bar hidden");
     }
 
@@ -117,18 +115,13 @@ final class Bar {
         root = new FrameLayout(ctx);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets ins) {
-                boolean vis = ins.isVisible(WindowInsets.Type.statusBars());
+                // вікна поверх застосунків зазвичай не отримують вставок рядка стану; якщо отримують — уточнюємо висоту
                 int top = ins.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
-                String d = "bar insets vis=" + vis + " top=" + ins.getInsets(WindowInsets.Type.statusBars()).top + " ign=" + top;
-                if (!d.equals(lastIns)) { lastIns = d; Log.i(IslandService.TAG, d); }
-                // деякі вікна поверх застосунків узагалі не бачать рядка стану — тоді «на весь екран» не визначаємо
-                if (vis) sawVisible = true;
                 if (top > 0 && top != barH && added) {
                     barH = top;
                     lp.height = barH;
                     try { wm.updateViewLayout(root, lp); } catch (Throwable ignored) {}
                 }
-                setFullscreen(sawVisible && !vis);
                 return ins;
             }
         });
@@ -192,12 +185,10 @@ final class Bar {
         applyColor();
     }
 
-    private void setFullscreen(boolean fs) {
-        if (fs == fullscreen) return;
+    /** Застосунок на весь екран (рядок стану сховано) — свій теж ховаємо. Визначає острів за списком вікон. */
+    void setFullscreen(boolean fs) {
         fullscreen = fs;
-        root.setVisibility(fs ? View.INVISIBLE : View.VISIBLE);
-        Log.i(IslandService.TAG, "fullscreen " + fs);
-        host.onFullscreen(fs);
+        if (root != null) root.setVisibility(fs ? View.INVISIBLE : View.VISIBLE);
     }
 
     boolean fullscreen() { return fullscreen; }

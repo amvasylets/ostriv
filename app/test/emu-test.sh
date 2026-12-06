@@ -139,11 +139,14 @@ A shell "am start -a android.intent.action.SET_ALARM --ei android.intent.extra.a
 sleep 4; A shell input keyevent 3; sleep 25
 if has 'show c_alarm:'; then ok "будильник: таблетка ⏰ біля камери"; shot 09_budylnyk
 else echo "ℹ️ будильник не поставився на емуляторі (немає «Годинника») — перевірити на телефоні" | tee -a out/results.txt; fi
-# повноекранний застосунок (камера) — острів ховається
-A shell am start -a android.media.action.STILL_IMAGE_CAMERA >/dev/null 2>&1; sleep 6
-if has 'fullscreen true'; then ok "повноекранний застосунок: острів і рядок стану ховаються"; shot 10_povnyi_ekran
-else echo "ℹ️ емулятор не повідомив про повний екран (камера) — перевірити на телефоні" | tee -a out/results.txt; fi
-A shell input keyevent 3; sleep 2
+# застосунок на весь екран (відео, гра) — острів і свій рядок стану ховаються, після виходу — повертаються
+A shell "cmd notification post -t 'Ігор' test5 'Повідомлення під час відео'" >/dev/null; sleep 9
+A shell am start -n $PKG/.MainActivity --es demo fs >/dev/null 2>&1
+check "застосунок на весь екран: острів ховається" "waitfor has 'fullscreen true'"
+sleep 2; shot 10_povnyi_ekran
+A shell input keyevent 3
+check "вийшли з повного екрана: острів знову видно" "waitfor has 'fullscreen false'"
+sleep 2
 if has 'bar dark'; then echo "ℹ️ колір рядка стану підлаштовується під тло: $(A logcat -d -s Ostriv:I | grep 'bar dark' | tail -1 | sed 's/.*bar dark/темний текст:/')" | tee -a out/results.txt; fi
 
 check "застосунок не падав" "! A logcat -d | grep -A3 'FATAL EXCEPTION' | grep -q $PKG"

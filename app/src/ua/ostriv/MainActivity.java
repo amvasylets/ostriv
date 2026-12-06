@@ -103,6 +103,10 @@ public class MainActivity extends Activity {
         final String d = i == null ? null : i.getStringExtra("demo");
         if (d == null) return;
         i.removeExtra("demo");
+        if ("fs".equals(d)) {                       // застосунок на весь екран — острів має сховатись
+            getWindow().getInsetsController().hide(WindowInsets.Type.systemBars());
+            return;
+        }
         h.postDelayed(new Runnable() {
             @Override public void run() {
                 IslandService s = IslandService.inst;

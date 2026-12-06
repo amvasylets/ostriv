@@ -286,7 +286,7 @@ public class IslandService extends AccessibilityService
             render();
         }
         // який застосунок зараз на екрані (для «ховати острів у вибраних застосунках»)
-        CharSequence pk = e.getPackageName();
+        CharSequence pk = e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ? e.getPackageName() : null;
         if (pk != null) {
             String p = pk.toString();
             if (!p.equals(getPackageName()) && !"com.android.systemui".equals(p) && !p.equals(imePkg) && !p.equals(fgPkg)) {
@@ -294,7 +294,40 @@ public class IslandService extends AccessibilityService
                 if (Prefs.set(this, Prefs.HIDDEN_IN).contains(p) || win.kind() == IslandWindow.HIDDEN) render();
             }
         }
-        scheduleSample(450);
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) scheduleSample(450);
+        h.removeCallbacks(fsR);
+        h.postDelayed(fsR, 150);
+    }
+
+    private final Runnable fsR = new Runnable() { @Override public void run() { checkFullscreen(); } };
+    private boolean sawStatusBar;
+
+    /**
+     * Повний екран (відео, ігри): у списку вікон немає системного рядка стану вгорі.
+     * Вікна поверх застосунків не отримують вставок рядка стану, тому дивимось на самі вікна.
+     */
+    private void checkFullscreen() {
+        if (!started || display == null) return;
+        boolean sb = false;
+        try {
+            Point p = new Point();
+            display.getRealSize(p);
+            Rect r = new Rect();
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) continue;
+                w.getBoundsInScreen(r);
+                if (r.top <= 0 && r.height() > 0 && r.height() < p.y / 4 && r.width() >= p.x * 9 / 10) { sb = true; break; }
+            }
+        } catch (Throwable t) {
+            return;
+        }
+        if (sb) sawStatusBar = true;
+        boolean fs = sawStatusBar && !sb && screenOn && !locked;
+        if (fs == fullscreen) return;
+        fullscreen = fs;
+        Log.i(TAG, "fullscreen " + fs);
+        if (bar != null) bar.setFullscreen(fs);
+        render();
     }
 
     @Override public void onInterrupt() {}
@@ -809,10 +842,7 @@ public class IslandService extends AccessibilityService
         else if ("c_alarm".equals(compactKind) || "idle".equals(compactKind)) render();
     }
 
-    @Override public void onFullscreen(boolean fs) {
-        fullscreen = fs;
-        render();
-    }
+    @Override public void onFullscreen(boolean fs) {}
 
     @Override public void onBounds(int kind, Rect r) {
         Rect ir = (kind == IslandWindow.COMPACT || kind == IslandWindow.EXPANDED) ? r : null;
