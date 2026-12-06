@@ -24,7 +24,7 @@ import java.util.Map;
 
 /** Одне сповіщення, розібране для острова: повідомлення, дзвінок або таймер. */
 final class Item {
-    static final int MESSAGE = 0, CALL_IN = 1, CALL_ON = 2, TIMER = 3, NAV = 4;
+    static final int MESSAGE = 0, CALL_IN = 1, CALL_ON = 2, TIMER = 3, NAV = 4, ALARM = 5;
     /** Навігатори, чиї підказки показуємо в острові. */
     static final String[] NAV_PKGS = {"com.google.android.apps.maps", "app.organicmaps"};
 
@@ -102,6 +102,10 @@ final class Item {
         } else if (callType == 2 || (callCat && sbn.isOngoing())) {
             it.type = CALL_ON;
             if (it.hangUp == null && nActions >= 1) it.hangUp = n.actions[nActions - 1].actionIntent;
+        } else if (Notification.CATEGORY_ALARM.equals(n.category) && n.fullScreenIntent != null
+                && !ex.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)) {
+            it.type = ALARM;   // будильник або таймер дзвонить (стандартне спливаюче вікно сховане — показує острів)
+            if (it.content == null) it.content = n.fullScreenIntent;
         } else if (sbn.isOngoing() && isNav(it.pkg)) {
             it.type = NAV;
         } else if (sbn.isOngoing()) {
@@ -173,6 +177,12 @@ final class Item {
         it.appIcon = appIcon(c, it.pkg);
 
         // дії: відповідь і до двох кнопок
+        if (n.actions != null && (it.type == TIMER || it.type == ALARM)) {
+            for (Notification.Action a : n.actions) {
+                if (a != null && a.actionIntent != null && a.title != null && it.actions.size() < 3
+                        && (a.getRemoteInputs() == null || a.getRemoteInputs().length == 0)) it.actions.add(a);
+            }
+        }
         if (n.actions != null && it.type == MESSAGE) {
             for (Notification.Action a : n.actions) {
                 if (a == null || a.actionIntent == null) continue;

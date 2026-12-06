@@ -1,0 +1,374 @@
+package ua.ostriv;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
+import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextClock;
+import android.widget.TextView;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Свій рядок стану: більший годинник ліворуч (+ значки сповіщень), праворуч Wi-Fi або тип мережі з сигналом і батарея з %.
+ * Вікно лежить ПІД системним рядком стану, шторкою й екраном блокування — тому вони його самі перекривають.
+ * Стандартні годинник і значки ховає Shizuku (cmd statusbar send-disable-flag).
+ */
+final class Bar {
+    interface Host { void onFullscreen(boolean fs); }
+
+    private final Context ctx;
+    private final WindowManager wm;
+    private final Status st;
+    private final Host host;
+    private FrameLayout root;
+    private LinearLayout left, right, icons;
+    private TextClock clock;
+    private ImageView wifi;
+    private TextView net, pct;
+    private SignalView sig;
+    private BatteryView bat;
+    private WindowManager.LayoutParams lp;
+    private boolean added, fullscreen, dark, active;
+    private int barH;
+    private Rect island;
+    boolean showIcons = true, showClock = true;
+
+    Bar(Context c, WindowManager wm, Status st, Host host) {
+        this.ctx = c;
+        this.wm = wm;
+        this.st = st;
+        this.host = host;
+    }
+
+    static boolean canDraw(Context c) {
+        try { return Settings.canDrawOverlays(c); } catch (Throwable t) { return false; }
+    }
+
+    boolean added() { return added; }
+
+    boolean visible() { return added && active && !fullscreen; }
+
+    /** Показувати свої годинник і значки (інакше вікно лише стежить, чи застосунок на весь екран). */
+    void setActive(boolean a) {
+        if (a == active || root == null) { active = a; return; }
+        active = a;
+        left.setVisibility(a ? View.VISIBLE : View.GONE);
+        right.setVisibility(a ? View.VISIBLE : View.GONE);
+        Log.i(IslandService.TAG, "bar active " + a);
+    }
+
+    int height() { return barH; }
+
+    /** Показати (якщо є дозвіл «поверх інших застосунків»). */
+    boolean show() {
+        if (added) return true;
+        if (!canDraw(ctx)) return false;
+        build();
+        try {
+            wm.addView(root, lp);
+            added = true;
+            Log.i(IslandService.TAG, "bar shown h=" + barH);
+        } catch (Throwable t) {
+            Log.w(IslandService.TAG, "bar add failed", t);
+            added = false;
+        }
+        update();
+        return added;
+    }
+
+    void hide() {
+        if (!added) return;
+        try { wm.removeViewImmediate(root); } catch (Throwable ignored) {}
+        added = false;
+        Log.i(IslandService.TAG, "bar hidden");
+    }
+
+    private int dp(float v) { return Ui.dp(ctx, v); }
+
+    private int sysBarHeight() {
+        int id = ctx.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? ctx.getResources().getDimensionPixelSize(id) : dp(28);
+    }
+
+    private void build() {
+        barH = sysBarHeight();
+        root = new FrameLayout(ctx);
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets ins) {
+                // вікна поверх застосунків зазвичай не отримують вставок рядка стану; якщо отримують — уточнюємо висоту
+                int top = ins.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
+                if (top > 0 && top != barH && added) {
+                    barH = top;
+                    lp.height = barH;
+                    try { wm.updateViewLayout(root, lp); } catch (Throwable ignored) {}
+                }
+                return ins;
+            }
+        });
+
+        left = Ui.row(ctx);
+        clock = new TextClock(ctx);
+        clock.setFormat12Hour("h:mm");
+        clock.setFormat24Hour("H:mm");
+        clock.setTextSize(17);
+        clock.setIncludeFontPadding(false);
+        clock.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        left.addView(clock, Ui.wrap());
+        icons = Ui.row(ctx);
+        LinearLayout.LayoutParams il = Ui.wrap();
+        il.leftMargin = dp(8);
+        left.addView(icons, il);
+        FrameLayout.LayoutParams ll = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.START | Gravity.CENTER_VERTICAL);
+        ll.leftMargin = dp(22);
+        root.addView(left, ll);
+
+        right = Ui.row(ctx);
+        wifi = new ImageView(ctx);
+        wifi.setImageResource(R.drawable.ic_wifi);
+        right.addView(wifi, new LinearLayout.LayoutParams(dp(19), dp(19)));
+        net = Ui.text(ctx, "", 14, Color.WHITE, true);
+        net.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        right.addView(net, Ui.wrap());
+        sig = new SignalView(ctx);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(17), dp(14));
+        sl.leftMargin = dp(5);
+        right.addView(sig, sl);
+        bat = new BatteryView(ctx);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(26), dp(13));
+        bl.leftMargin = dp(9);
+        right.addView(bat, bl);
+        pct = Ui.text(ctx, "", 14, Color.WHITE, true);
+        LinearLayout.LayoutParams pl = Ui.wrap();
+        pl.leftMargin = dp(4);
+        right.addView(pct, pl);
+        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.END | Gravity.CENTER_VERTICAL);
+        rl.rightMargin = dp(20);
+        root.addView(right, rl);
+        left.setVisibility(active ? View.VISIBLE : View.GONE);
+        right.setVisibility(active ? View.VISIBLE : View.GONE);
+
+        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.LEFT;
+        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+        lp.height = barH;
+        lp.x = 0;
+        lp.y = 0;
+        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        lp.setFitInsetsTypes(0);
+        lp.setTitle("OstrivBar");
+        applyColor();
+    }
+
+    /** Застосунок на весь екран (рядок стану сховано) — свій теж ховаємо. Визначає острів за списком вікон. */
+    void setFullscreen(boolean fs) {
+        fullscreen = fs;
+        if (root != null) root.setVisibility(fs ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    boolean fullscreen() { return fullscreen; }
+
+    /** Темний текст на світлому тлі (визначає острів за знімком верхньої смуги екрана). */
+    void setDark(boolean d) {
+        if (d == dark) return;
+        dark = d;
+        Log.i(IslandService.TAG, "bar dark " + d);
+        applyColor();
+    }
+
+    private void applyColor() {
+        if (root == null) return;
+        int c = dark ? 0xFF111111 : Color.WHITE;
+        int sh = dark ? 0x40FFFFFF : 0x59000000;
+        for (TextView t : new TextView[]{clock, net, pct}) {
+            t.setTextColor(c);
+            t.setShadowLayer(dp(2), 0, 0, sh);
+        }
+        wifi.setColorFilter(c);
+        sig.setColor(c);
+        bat.setColor(c);
+        for (int i = 0; i < icons.getChildCount(); i++) ((ImageView) icons.getChildAt(i)).setColorFilter(c);
+    }
+
+    /** Оновити значення (мережа, батарея). */
+    void update() {
+        if (!added) return;
+        boolean w = st.wifi;
+        wifi.setVisibility(w ? View.VISIBLE : View.GONE);
+        String n = w ? "" : st.netName();
+        net.setText(n);
+        net.setVisibility(!w && !n.isEmpty() ? View.VISIBLE : View.GONE);
+        sig.setVisibility(!w && st.level >= 0 && st.hasSim() ? View.VISIBLE : View.GONE);
+        sig.setLevel(st.level);
+        bat.setLevel(st.battery, st.charging);
+        pct.setText(st.battery >= 0 ? st.battery + "%" : "");
+        clock.setVisibility(showClock ? View.VISIBLE : View.GONE);
+        icons.setVisibility(showIcons ? View.VISIBLE : View.GONE);
+        overlap();
+    }
+
+    /** Значки сповіщень біля годинника (по одному на застосунок, до 4). */
+    void setNotifications(List<StatusBarNotification> list, String self) {
+        if (!added) return;
+        icons.removeAllViews();
+        Set<String> seen = new HashSet<>();
+        for (int i = list.size() - 1; i >= 0 && icons.getChildCount() < 4; i--) {
+            StatusBarNotification s = list.get(i);
+            if (s == null || self.equals(s.getPackageName()) || !seen.add(s.getPackageName())) continue;
+            android.app.Notification n = s.getNotification();
+            if (n == null) continue;
+            Icon ic = n.getSmallIcon();
+            Drawable d = ic == null ? null : Item.load(ctx, ic);
+            if (d == null) continue;
+            ImageView iv = new ImageView(ctx);
+            iv.setImageDrawable(d);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setColorFilter(dark ? 0xFF111111 : Color.WHITE);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(15), dp(15));
+            if (icons.getChildCount() > 0) p.leftMargin = dp(5);
+            icons.addView(iv, p);
+        }
+        overlap();
+    }
+
+    /** Де зараз таблетка острова (null — немає). Те, що вона перекриває, ховаємо (годинник лишається, якщо вміщається). */
+    void setIsland(Rect r) {
+        island = r == null ? null : new Rect(r);
+        overlap();
+    }
+
+    private void overlap() {
+        if (!added || root == null) return;
+        root.post(new Runnable() {
+            @Override public void run() {
+                fade(left, hits(left));
+                fade(right, hits(right));
+            }
+        });
+    }
+
+    private boolean hits(View v) {
+        if (island == null || v.getWidth() == 0) return false;
+        int[] xy = new int[2];
+        v.getLocationOnScreen(xy);
+        Rect r = new Rect(xy[0] - dp(6), 0, xy[0] + v.getWidth() + dp(6), Math.max(barH, 1));
+        return Rect.intersects(r, island);
+    }
+
+    private static void fade(View v, boolean hide) {
+        float a = hide ? 0f : 1f;
+        if (v.getAlpha() == a) return;
+        v.animate().cancel();
+        v.animate().alpha(a).setDuration(hide ? 120 : 220).start();
+    }
+
+    /** Межі груп ліворуч і праворуч (для сповіщень про перекриття в журналі). */
+    String describe() {
+        if (!added) return "none";
+        int[] a = new int[2], b = new int[2];
+        left.getLocationOnScreen(a);
+        right.getLocationOnScreen(b);
+        return "left " + a[0] + "-" + (a[0] + left.getWidth()) + " right " + b[0] + "-" + (b[0] + right.getWidth());
+    }
+
+    // ---- малюнки ----
+
+    /** Чотири смужки сигналу. */
+    static final class SignalView extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int level = -1, color = Color.WHITE;
+
+        SignalView(Context c) { super(c); }
+
+        void setLevel(int l) { if (l != level) { level = l; invalidate(); } }
+
+        void setColor(int c) { color = c; invalidate(); }
+
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), bw = w / 5.5f, gap = (w - 4 * bw) / 3f;
+            for (int i = 0; i < 4; i++) {
+                float bh = h * (0.36f + 0.213f * i);
+                p.setColor(color);
+                p.setAlpha(i < Math.max(0, level) ? 255 : 90);
+                float x = i * (bw + gap);
+                cv.drawRoundRect(new RectF(x, h - bh, x + bw, h), bw / 3, bw / 3, p);
+            }
+        }
+    }
+
+    /** Батарейка із заповненням і блискавкою під час заряджання. */
+    static final class BatteryView extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int level = -1, color = Color.WHITE;
+        private boolean charging;
+
+        BatteryView(Context c) { super(c); }
+
+        void setLevel(int l, boolean ch) {
+            if (l == level && ch == charging) return;
+            level = l;
+            charging = ch;
+            invalidate();
+        }
+
+        void setColor(int c) { color = c; invalidate(); }
+
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), s = Math.max(1.5f, h / 10f);
+            float bodyW = w - s * 2.2f;
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(s);
+            p.setColor(color);
+            p.setAlpha(170);
+            RectF body = new RectF(s / 2, s / 2, bodyW - s / 2, h - s / 2);
+            cv.drawRoundRect(body, h / 4, h / 4, p);
+            p.setStyle(Paint.Style.FILL);
+            cv.drawRoundRect(new RectF(bodyW + s * 0.4f, h * 0.32f, w, h * 0.68f), s, s, p);
+            int lv = Math.max(0, Math.min(100, level));
+            int fill = charging ? Ui.GREEN : lv <= 15 ? Ui.RED : color;
+            p.setColor(fill);
+            p.setAlpha(255);
+            float in = s * 1.6f;
+            float fw = (bodyW - 2 * in) * lv / 100f;
+            if (fw > 0) cv.drawRoundRect(new RectF(in, in, in + fw, h - in), h / 7, h / 7, p);
+            if (charging) {
+                Path b = new Path();
+                float cx = bodyW / 2, cy = h / 2;
+                b.moveTo(cx + h * 0.10f, cy - h * 0.42f);
+                b.lineTo(cx - h * 0.28f, cy + h * 0.06f);
+                b.lineTo(cx - h * 0.02f, cy + h * 0.06f);
+                b.lineTo(cx - h * 0.10f, cy + h * 0.42f);
+                b.lineTo(cx + h * 0.28f, cy - h * 0.06f);
+                b.lineTo(cx + h * 0.02f, cy - h * 0.06f);
+                b.close();
+                p.setColor(Color.WHITE);
+                cv.drawPath(b, p);
+            }
+        }
+    }
+}

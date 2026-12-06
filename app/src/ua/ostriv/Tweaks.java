@@ -35,12 +35,18 @@ final class Tweaks {
         Shell.async("settings put global heads_up_notifications_enabled " + v, null);
     }
 
-    /** Рядок стану (лише через Shizuku): заборона шторки, значки сповіщень, годинник. */
-    static void statusBar(boolean blockShade, boolean hideIcons, boolean hideClock) {
+    /** Чи сховали ми стандартні годинник і значки (тоді свій рядок стану мусить їх показувати). */
+    static boolean hidingSystem() {
+        return lastFlags != null && lastFlags.contains("clock") && lastFlags.contains("system-icons");
+    }
+
+    /** Рядок стану (лише через Shizuku): заборона шторки, значки сповіщень, годинник, значки праворуч. */
+    static void statusBar(boolean blockShade, boolean hideIcons, boolean hideClock, boolean hideSystem) {
         StringBuilder f = new StringBuilder();
         if (blockShade) f.append(" statusbar-expansion");
         if (hideIcons) f.append(" notification-icons");
         if (hideClock) f.append(" clock");
+        if (hideSystem) f.append(" system-icons");
         String flags = f.toString().trim();
         if (flags.equals(lastFlags)) return;
         if (!Shell.granted()) return;
@@ -52,7 +58,7 @@ final class Tweaks {
     /** Повернути рядок стану як було. */
     static void resetStatusBar() {
         lastFlags = null;
-        statusBar(false, false, false);
+        statusBar(false, false, false, false);
     }
 
     static String a11yComponent(Context c) {
@@ -97,6 +103,9 @@ final class Tweaks {
         return "pm grant " + p + " android.permission.WRITE_SECURE_SETTINGS; "
                 + "pm grant " + p + " android.permission.ANSWER_PHONE_CALLS; "
                 + "pm grant " + p + " android.permission.BLUETOOTH_CONNECT; "
+                + "pm grant " + p + " android.permission.READ_PHONE_STATE; "
+                + "appops set " + p + " SYSTEM_ALERT_WINDOW allow; "
+                + "appops set " + p + " REQUEST_INSTALL_PACKAGES allow; "
                 + "appops set " + p + " ACCESS_RESTRICTED_SETTINGS allow; "
                 + "appops set " + p + " MANAGE_EXTERNAL_STORAGE allow; "
                 + "cmd notification allow_listener " + p + "/" + p + ".NotifListener; "

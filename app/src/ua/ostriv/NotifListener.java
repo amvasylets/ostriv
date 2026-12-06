@@ -52,6 +52,23 @@ public class NotifListener extends NotificationListenerService {
         if (l != null) try { l.cancelNotification(key); } catch (Throwable ignored) {}
     }
 
+    /** Сповіщення, чиї значки система показала б у рядку стану (без тихих). */
+    static java.util.List<StatusBarNotification> loud() {
+        java.util.List<StatusBarNotification> out = new java.util.ArrayList<>();
+        NotifListener l = inst;
+        if (l == null) return out;
+        try {
+            RankingMap rm = l.getCurrentRanking();
+            Ranking r = new Ranking();
+            for (StatusBarNotification s : active()) {
+                int imp = NotificationManager.IMPORTANCE_DEFAULT;
+                if (rm != null && rm.getRanking(s.getKey(), r)) imp = r.getImportance();
+                if (imp >= NotificationManager.IMPORTANCE_DEFAULT) out.add(s);
+            }
+        } catch (Throwable ignored) {}
+        return out;
+    }
+
     static StatusBarNotification[] active() {
         NotifListener l = inst;
         if (l == null) return new StatusBarNotification[0];

@@ -31,12 +31,35 @@ A shell pm grant $PKG android.permission.WRITE_SECURE_SETTINGS
 A shell pm grant $PKG android.permission.ANSWER_PHONE_CALLS
 A shell appops set $PKG ACCESS_RESTRICTED_SETTINGS allow
 A shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
+A shell pm grant $PKG android.permission.READ_PHONE_STATE
+A shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 A shell cmd notification allow_listener $PKG/$PKG.NotifListener
 A shell settings put secure enabled_accessibility_services $PKG/$PKG.IslandService
 A shell settings put secure accessibility_enabled 1
 check "острів запустився (спеціальні можливості)" "waitfor has 'service connected'"
 check "доступ до сповіщень підключився" "waitfor has 'listener connected'"
 check "стандартні спливаючі сповіщення сховано, поки острів працює" "waitfor huis 0"
+
+# свій рядок стану: на телефоні стандартні годинник і значки ховає Shizuku, тут — та сама команда через adb
+A shell cmd statusbar send-disable-flag clock notification-icons system-icons
+A shell am start -n $PKG/.MainActivity --es demo bar >/dev/null 2>&1
+check "свій рядок стану: більший годинник, мережа, батарея" "waitfor has 'bar active true'"
+A shell input keyevent 3; sleep 3; shot 01d_ryadok_stanu
+# дотик без сповіщень — панель усіх значків
+A shell am start -n $PKG/.MainActivity --es demo panel >/dev/null 2>&1
+check "панель усіх значків (дотик, коли сповіщень немає)" "waitfor has 'show panel:'"
+sleep 1; shot 01e_panel_znachkiv
+A shell input keyevent 3; sleep 8
+# нова версія — картка в острові
+A shell am start -n $PKG/.MainActivity --es demo update >/dev/null 2>&1
+check "картка «Нова версія» з кнопками «Оновити» і «Пізніше»" "waitfor has 'show update:'"
+sleep 1; shot 01f_onovlennia
+A shell input keyevent 3; sleep 2
+# розмір і положення: таблетка з синьою рамкою змінюється одразу
+A shell am start -W -n $PKG/.SizeActivity >/dev/null 2>&1
+check "екран «Розмір і положення» з живим показом таблетки" "waitfor has 'show c_preview'"
+sleep 1; shot 01g_rozmir
+A shell input keyevent 4; sleep 1; A shell input keyevent 3; sleep 1
 
 A shell input keyevent 3; sleep 2
 A shell "cmd notification post -S bigtext -t 'Олена Коваль' test1 'Привіт! Завтра о 9:00 зустрічаємось біля входу. Захопи, будь ласка, документи й зарядку для ноутбука. Якщо запізнюєшся, напиши — я почекаю в кав’ярні поруч.'" >/dev/null
@@ -63,7 +86,7 @@ A shell "cmd notification post -t 'Марія' test3 'Перше повідом�
 A shell "cmd notification post -t 'Петро' test4 'Друге повідомлення'" >/dev/null
 waitfor has 'show c_notif:.*test4' >/dev/null
 read PX PY PW PH <<< "$(A logcat -d -s Ostriv:I | grep 'show c_notif:' | tail -1 | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
-A shell input swipe $((PX + PW / 4)) $((PY + PH / 2)) $((PX + PW * 3 / 4)) $((PY + PH / 2)) 200
+A shell input swipe $((PX + PW / 4)) $((PY + PH / 2)) $((PX + PW / 4 + 420)) $((PY + PH / 2)) 200
 check "свайп вправо по таблетці показує наступне повідомлення" "waitfor has 'show notif:.*test3'"
 sleep 1; shot 03d_nastupne
 
@@ -84,6 +107,15 @@ sleep 1; shot 06_svitlo
 A shell "cmd notification post -t 'Повітряна тривога' alert1 'Київська область. Прямуйте до укриття'" >/dev/null
 check "тривога: розгорнулось із червоною обвідкою, потім червона таблетка" "waitfor has 'show c_alert'"
 sleep 1; shot 07_tryvoha
+# червона таблетка не «висить»: свайп уліво прибирає її
+read PX PY PW PH <<< "$(A logcat -d -s Ostriv:I | grep 'show c_alert' | tail -1 | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
+A shell input swipe $((PX + PW * 3 / 4)) $((PY + PH / 2)) $((PX + PW * 3 / 4 - 420)) $((PY + PH / 2)) 200
+check "свайп уліво прибирає червону таблетку тривоги" "waitfor has 'swipe 1 on c_alert'"
+sleep 2
+check "…і вона більше не показується" "! A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | grep -q c_alert"
+shot 07b_tryvoha_prybrano
+A shell "cmd notification post -t 'Повітряна тривога' alert3 'Київська область. Прямуйте до укриття'" >/dev/null
+waitfor has 'show c_alert' >/dev/null; sleep 2
 A shell "cmd notification post -t 'Відбій тривоги' alert2 'Київська область'" >/dev/null
 check "відбій: червона таблетка змінилась на «Відбій»" "waitfor has 'show c_flash:allclear'"
 # щойно зроблений скриншот
@@ -101,6 +133,21 @@ check "у горизонтальному положенні острів теж 
 sleep 1; shot 04_horyzontalno
 A shell settings put system user_rotation 0; sleep 2
 A shell input keyevent 3; sleep 1
+
+# будильник стоїть — маленька таблетка ⏰ біля камери (якщо на емуляторі є «Годинник»)
+A shell "am start -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR 6 --ei android.intent.extra.alarm.MINUTES 0 --ez android.intent.extra.alarm.SKIP_UI true" >/dev/null 2>&1
+sleep 4; A shell input keyevent 3; sleep 25
+if has 'show c_alarm:'; then ok "будильник: таблетка ⏰ біля камери"; shot 09_budylnyk
+else echo "ℹ️ будильник не поставився на емуляторі (немає «Годинника») — перевірити на телефоні" | tee -a out/results.txt; fi
+# застосунок на весь екран (відео, гра) — острів і свій рядок стану ховаються, після виходу — повертаються
+A shell "cmd notification post -t 'Ігор' test5 'Повідомлення під час відео'" >/dev/null; sleep 9
+A shell am start -n $PKG/.MainActivity --es demo fs >/dev/null 2>&1
+check "застосунок на весь екран: острів ховається" "waitfor has 'fullscreen true'"
+sleep 2; shot 10_povnyi_ekran
+A shell input keyevent 3
+check "вийшли з повного екрана: острів знову видно" "waitfor has 'fullscreen false'"
+sleep 2
+if has 'bar dark'; then echo "ℹ️ колір рядка стану підлаштовується під тло: $(A logcat -d -s Ostriv:I | grep 'bar dark' | tail -1 | sed 's/.*bar dark/темний текст:/')" | tee -a out/results.txt; fi
 
 check "застосунок не падав" "! A logcat -d | grep -A3 'FATAL EXCEPTION' | grep -q $PKG"
 A logcat -d -s Ostriv:* AndroidRuntime:E > out/logcat-app.txt 2>&1
