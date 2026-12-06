@@ -54,6 +54,10 @@ final class Prefs {
     // свій рядок стану
     static final String SB_CUSTOM = "sb_custom";
     static final String SB_ICONS = "sb_icons";
+    /** Значки сповіщень в острові: «a» — значки ліворуч, число праворуч; «b» — значки обабіч камери. */
+    static final String NOTIF_STYLE = "notif_style";
+    /** Музика + синя цятка з числом сповіщень на обкладинці. */
+    static final String MEDIA_BADGE = "media_badge";
     // розмір і положення таблетки (dp)
     static final String SIZE_W = "size_w";
     static final String SIZE_TOP = "size_top";
@@ -83,6 +87,7 @@ final class Prefs {
             {"quick_settings", "Швидкі налаштування"}, {"play_pause", "Пауза / відтворення"},
             {"camera", "Відкрити камеру"}, {"none", "Нічого"}};
     static final String[][] DAYS_OPT = {{"1", "1 день"}, {"3", "3 дні"}, {"7", "7 днів"}, {"14", "14 днів"}, {"30", "30 днів"}};
+    static final String[][] NOTIF_STYLE_OPT = {{"a", "Ліворуч значки, праворуч число"}, {"b", "Значки обабіч камери"}};
     static final String[][] POPUP_OPT = {{"4", "4 секунди"}, {"7", "7 секунд"}, {"12", "12 секунд"}, {"20", "20 секунд"}};
     static final String[][] ANIM_OPT = {{"iphone", "Як в iPhone"}, {"fast", "Швидка"}, {"none", "Без анімації"}};
 
@@ -123,6 +128,7 @@ final class Prefs {
             case TAPL: return "screenshot";
             case SHOTS_DAYS: return "7";
             case POPUP: return "7";
+            case NOTIF_STYLE: return "a";
             case ANIM: return "iphone";
             default: return "";
         }

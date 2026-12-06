@@ -6,6 +6,6 @@
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
-    android:notificationTimeout="200"
+    android:notificationTimeout="80"
     android:description="@string/a11y_desc"
     android:settingsActivity="ua.ostriv.MainActivity" />

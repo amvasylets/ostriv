@@ -179,6 +179,8 @@ public class MainActivity extends Activity {
         c.addView(switchRow("Показувати сповіщення в острові", null, Prefs.NOTIF_SHOW, 16));
         c.addView(switchRow("Ховати стандартні спливаючі", "Звичайні віконця згори не з'являються, поки острів працює", Prefs.HIDE_HEADS_UP, 16));
         c.addView(switchRow("Дзвінки в острові", "Коли телефон у руках. На заблокованому екрані дзвінок як завжди", Prefs.CALLS, 16));
+        c.addView(choiceRow("Значки сповіщень в острові", Prefs.NOTIF_STYLE, Prefs.NOTIF_STYLE_OPT));
+        c.addView(switchRow("Цятка з числом на музиці", "Поки грає музика — синя цятка з числом сповіщень на обкладинці", Prefs.MEDIA_BADGE, 16));
         c.addView(choiceRow("Скільки тримати розгорнутим", Prefs.POPUP, Prefs.POPUP_OPT));
         c.addView(choiceRow("Скільки тексту показувати", Prefs.TEXT_LINES, Prefs.TEXT_LINES_OPT));
         c.addView(switchRow("Показувати картинки", null, Prefs.SHOW_IMAGES, 16));
@@ -201,8 +203,7 @@ public class MainActivity extends Activity {
         // Рядок стану
         section("Рядок стану");
         c = card();
-        c.addView(switchRow("Свій рядок стану", "Більші годинник і батарея з %. Праворуч лише Wi-Fi, а без нього — тип мережі (4G) і сигнал", Prefs.SB_CUSTOM, 16));
-        c.addView(switchRow("Значки сповіщень біля годинника", null, Prefs.SB_ICONS, 16));
+        c.addView(switchRow("Свій рядок стану", "Ліворуч більший годинник, праворуч Wi-Fi (без нього — 4G і сигнал) і батарея з відсотками всередині. Значки сповіщень — в острові", Prefs.SB_CUSTOM, 16));
         c.addView(choiceRow("Заборона шторки", Prefs.SHADE_BLOCK, Prefs.SHADE_OPT));
         c.addView(switchRow("Ховати годинник", null, Prefs.HIDE_CLOCK, 16));
         divide(c);
@@ -320,7 +321,7 @@ public class MainActivity extends Activity {
 
     private boolean allReady() {
         return a11yOk() && listenerOk() && Environment.isExternalStorageManager() && callsOk() && Tweaks.canWriteSecure(this)
-                && checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED && Bar.canDraw(this);
+                && checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void runSetup() {

@@ -228,6 +228,17 @@ final class IslandWindow {
         host.onBounds(HIDDEN, null);
     }
 
+    /** Острів — над своїм рядком стану (обидва вікна спецможливостей; вище те, що додане пізніше). */
+    void raise() {
+        if (!added) return;
+        try {
+            wm.removeViewImmediate(root);
+            wm.addView(root, lp);
+        } catch (Throwable t) {
+            Log.w(IslandService.TAG, "raise", t);
+        }
+    }
+
     void remove() {
         if (!added) return;
         try { wm.removeViewImmediate(root); } catch (Throwable ignored) {}

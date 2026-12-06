@@ -104,7 +104,6 @@ final class Tweaks {
                 + "pm grant " + p + " android.permission.ANSWER_PHONE_CALLS; "
                 + "pm grant " + p + " android.permission.BLUETOOTH_CONNECT; "
                 + "pm grant " + p + " android.permission.READ_PHONE_STATE; "
-                + "appops set " + p + " SYSTEM_ALERT_WINDOW allow; "
                 + "appops set " + p + " REQUEST_INSTALL_PACKAGES allow; "
                 + "appops set " + p + " ACCESS_RESTRICTED_SETTINGS allow; "
                 + "appops set " + p + " MANAGE_EXTERNAL_STORAGE allow; "

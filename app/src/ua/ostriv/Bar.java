@@ -36,6 +36,9 @@ import java.util.Set;
 final class Bar {
     interface Host { void onFullscreen(boolean fs); }
 
+    /** Розмір годинника; число в батареї й «4G» — такого самого. */
+    static final float TEXT_SP = 17;
+
     private final Context ctx;
     private final WindowManager wm;
     private final Status st;
@@ -44,11 +47,11 @@ final class Bar {
     private LinearLayout left, right, icons;
     private TextClock clock;
     private ImageView wifi;
-    private TextView net, pct;
+    private TextView net;
     private SignalView sig;
     private BatteryView bat;
     private WindowManager.LayoutParams lp;
-    private boolean added, fullscreen, dark, active;
+    private boolean added, hidden, dark, active;
     private int barH;
     private Rect island;
     boolean showIcons = true, showClock = true;
@@ -60,13 +63,10 @@ final class Bar {
         this.host = host;
     }
 
-    static boolean canDraw(Context c) {
-        try { return Settings.canDrawOverlays(c); } catch (Throwable t) { return false; }
-    }
 
     boolean added() { return added; }
 
-    boolean visible() { return added && active && !fullscreen; }
+    boolean visible() { return added && active && !hidden; }
 
     /** Показувати свої годинник і значки (інакше вікно лише стежить, чи застосунок на весь екран). */
     void setActive(boolean a) {
@@ -82,7 +82,6 @@ final class Bar {
     /** Показати (якщо є дозвіл «поверх інших застосунків»). */
     boolean show() {
         if (added) return true;
-        if (!canDraw(ctx)) return false;
         build();
         try {
             wm.addView(root, lp);
@@ -130,7 +129,7 @@ final class Bar {
         clock = new TextClock(ctx);
         clock.setFormat12Hour("h:mm");
         clock.setFormat24Hour("H:mm");
-        clock.setTextSize(17);
+        clock.setTextSize(TEXT_SP);
         clock.setIncludeFontPadding(false);
         clock.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         left.addView(clock, Ui.wrap());
@@ -146,22 +145,21 @@ final class Bar {
         right = Ui.row(ctx);
         wifi = new ImageView(ctx);
         wifi.setImageResource(R.drawable.ic_wifi);
-        right.addView(wifi, new LinearLayout.LayoutParams(dp(19), dp(19)));
-        net = Ui.text(ctx, "", 14, Color.WHITE, true);
+        right.addView(wifi, new LinearLayout.LayoutParams(dp(21), dp(21)));
+        // праворуч усе того самого розміру, що й годинник
+        net = Ui.text(ctx, "", TEXT_SP, Color.WHITE, true);
         net.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
         right.addView(net, Ui.wrap());
         sig = new SignalView(ctx);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(17), dp(14));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(19), dp(16));
         sl.leftMargin = dp(5);
         right.addView(sig, sl);
+        // батарея з відсотками всередині
         bat = new BatteryView(ctx);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(26), dp(13));
+        bat.setTextPx(clock.getTextSize());
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(40), dp(20));
         bl.leftMargin = dp(9);
         right.addView(bat, bl);
-        pct = Ui.text(ctx, "", 14, Color.WHITE, true);
-        LinearLayout.LayoutParams pl = Ui.wrap();
-        pl.leftMargin = dp(4);
-        right.addView(pct, pl);
         FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.END | Gravity.CENTER_VERTICAL);
         rl.rightMargin = dp(20);
@@ -169,7 +167,8 @@ final class Bar {
         left.setVisibility(active ? View.VISIBLE : View.GONE);
         right.setVisibility(active ? View.VISIBLE : View.GONE);
 
-        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        // вікно спецможливостей: без дозволу «поверх інших застосунків» і без системного сповіщення про це
+        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                         | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
@@ -185,13 +184,11 @@ final class Bar {
         applyColor();
     }
 
-    /** Застосунок на весь екран (рядок стану сховано) — свій теж ховаємо. Визначає острів за списком вікон. */
-    void setFullscreen(boolean fs) {
-        fullscreen = fs;
-        if (root != null) root.setVisibility(fs ? View.INVISIBLE : View.VISIBLE);
+    /** Сховати (шторка, екран блокування, застосунок на весь екран). Визначає острів за списком вікон. */
+    void setHidden(boolean hd) {
+        hidden = hd;
+        if (root != null) root.setVisibility(hd ? View.INVISIBLE : View.VISIBLE);
     }
-
-    boolean fullscreen() { return fullscreen; }
 
     /** Темний текст на світлому тлі (визначає острів за знімком верхньої смуги екрана). */
     void setDark(boolean d) {
@@ -205,7 +202,7 @@ final class Bar {
         if (root == null) return;
         int c = dark ? 0xFF111111 : Color.WHITE;
         int sh = dark ? 0x40FFFFFF : 0x59000000;
-        for (TextView t : new TextView[]{clock, net, pct}) {
+        for (TextView t : new TextView[]{clock, net}) {
             t.setTextColor(c);
             t.setShadowLayer(dp(2), 0, 0, sh);
         }
@@ -226,7 +223,7 @@ final class Bar {
         sig.setVisibility(!w && st.level >= 0 && st.hasSim() ? View.VISIBLE : View.GONE);
         sig.setLevel(st.level);
         bat.setLevel(st.battery, st.charging);
-        pct.setText(st.battery >= 0 ? st.battery + "%" : "");
+        bat.setContentDescription(st.battery >= 0 ? "Батарея " + st.battery + "%" : "Батарея");
         clock.setVisibility(showClock ? View.VISIBLE : View.GONE);
         icons.setVisibility(showIcons ? View.VISIBLE : View.GONE);
         overlap();
@@ -321,13 +318,19 @@ final class Bar {
         }
     }
 
-    /** Батарейка із заповненням і блискавкою під час заряджання. */
+    /** Батарейка з відсотками всередині: число «вирізане» там, де заливка, і світле там, де порожньо. */
     static final class BatteryView extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int level = -1, color = Color.WHITE;
         private boolean charging;
+        private float textPx;
 
-        BatteryView(Context c) { super(c); }
+        BatteryView(Context c) {
+            super(c);
+            tp.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+            tp.setTextAlign(Paint.Align.CENTER);
+        }
 
         void setLevel(int l, boolean ch) {
             if (l == level && ch == charging) return;
@@ -338,37 +341,60 @@ final class Bar {
 
         void setColor(int c) { color = c; invalidate(); }
 
+        /** Розмір числа (як у годинника); якщо не вміщається — трохи менше. */
+        void setTextPx(float px) { textPx = px; invalidate(); }
+
         @Override protected void onDraw(Canvas cv) {
-            float w = getWidth(), h = getHeight(), s = Math.max(1.5f, h / 10f);
-            float bodyW = w - s * 2.2f;
+            float w = getWidth(), h = getHeight(), s = Math.max(1.5f, h / 11f);
+            float nub = Math.max(2f, h * 0.15f), bodyW = w - nub - s * 0.8f;
+            int sc = cv.saveLayer(0, 0, w, h, null);
+            // корпус і «носик»
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(s);
             p.setColor(color);
-            p.setAlpha(170);
-            RectF body = new RectF(s / 2, s / 2, bodyW - s / 2, h - s / 2);
-            cv.drawRoundRect(body, h / 4, h / 4, p);
+            p.setAlpha(165);
+            cv.drawRoundRect(new RectF(s / 2, s / 2, bodyW - s / 2, h - s / 2), h * 0.3f, h * 0.3f, p);
             p.setStyle(Paint.Style.FILL);
-            cv.drawRoundRect(new RectF(bodyW + s * 0.4f, h * 0.32f, w, h * 0.68f), s, s, p);
+            cv.drawRoundRect(new RectF(bodyW + s * 0.4f, h * 0.34f, w, h * 0.66f), nub / 2, nub / 2, p);
+            // заливка
             int lv = Math.max(0, Math.min(100, level));
             int fill = charging ? Ui.GREEN : lv <= 15 ? Ui.RED : color;
             p.setColor(fill);
             p.setAlpha(255);
-            float in = s * 1.6f;
-            float fw = (bodyW - 2 * in) * lv / 100f;
-            if (fw > 0) cv.drawRoundRect(new RectF(in, in, in + fw, h - in), h / 7, h / 7, p);
-            if (charging) {
-                Path b = new Path();
-                float cx = bodyW / 2, cy = h / 2;
-                b.moveTo(cx + h * 0.10f, cy - h * 0.42f);
-                b.lineTo(cx - h * 0.28f, cy + h * 0.06f);
-                b.lineTo(cx - h * 0.02f, cy + h * 0.06f);
-                b.lineTo(cx - h * 0.10f, cy + h * 0.42f);
-                b.lineTo(cx + h * 0.28f, cy - h * 0.06f);
-                b.lineTo(cx + h * 0.02f, cy - h * 0.06f);
-                b.close();
-                p.setColor(Color.WHITE);
-                cv.drawPath(b, p);
+            float in = s * 1.5f;
+            float fx = in + (bodyW - 2 * in) * lv / 100f;
+            if (lv > 0) cv.drawRoundRect(new RectF(in, in, fx, h - in), h * 0.2f, h * 0.2f, p);
+            // число
+            if (level >= 0) {
+                String t = String.valueOf(level);
+                float in2 = bodyW - 2 * in - 2;
+                float size = textPx > 0 ? textPx : h * 0.66f;
+                tp.setTextSize(size);
+                while (size > 6 && (tp.measureText(t) > in2 || -tp.ascent() * 0.78f > h - 2 * in)) {
+                    size -= 0.5f;
+                    tp.setTextSize(size);
+                }
+                float ty = h / 2f - (tp.descent() + tp.ascent()) / 2f;
+                float tx = bodyW / 2f;
+                cv.save();
+                cv.clipRect(fx, 0, w, h);
+                tp.setXfermode(null);
+                tp.setColor(color);
+                cv.drawText(t, tx, ty, tp);
+                cv.restore();
+                cv.save();
+                cv.clipRect(0, 0, fx, h);
+                boolean colored = fill != color;
+                if (colored) {                      // на зеленому / червоному — біле число
+                    tp.setColor(Color.WHITE);
+                } else {                            // на білому — число «вирізане» (видно тло)
+                    tp.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+                }
+                cv.drawText(t, tx, ty, tp);
+                tp.setXfermode(null);
+                cv.restore();
             }
+            cv.restoreToCount(sc);
         }
     }
 }

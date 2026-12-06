@@ -219,7 +219,6 @@ public class IslandService extends AccessibilityService
         String p = getPackageName();
         if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             cmd.append("pm grant ").append(p).append(" android.permission.READ_PHONE_STATE; ");
-        if (!Bar.canDraw(this)) cmd.append("appops set ").append(p).append(" SYSTEM_ALERT_WINDOW allow; ");
         if (!getPackageManager().canRequestPackageInstalls()) cmd.append("appops set ").append(p).append(" REQUEST_INSTALL_PACKAGES allow; ");
         grantsTried = true;
         if (cmd.length() == 0) return;
@@ -295,8 +294,8 @@ public class IslandService extends AccessibilityService
             }
         }
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) scheduleSample(450);
-        h.removeCallbacks(fsR);
-        h.postDelayed(fsR, 150);
+        // шторку відкрили — свій рядок стану одразу ховаємо (інакше годинники накладаються)
+        checkFullscreen();
     }
 
     private final Runnable fsR = new Runnable() { @Override public void run() { checkFullscreen(); } };
@@ -323,6 +322,11 @@ public class IslandService extends AccessibilityService
             return;
         }
         if (sb) sawStatusBar = true;
+        if (big != shadeOpen) {
+            shadeOpen = big;
+            Log.i(TAG, "shade " + big);
+            updateBarVisibility();
+        }
         long now = SystemClock.uptimeMillis();
         boolean candidate = sawStatusBar && !sb && !big && screenOn && !locked;
         if (!candidate) {
@@ -338,12 +342,18 @@ public class IslandService extends AccessibilityService
     }
 
     private long fsSince;
+    private boolean shadeOpen;
+
+    /** Свій рядок стану не показуємо поверх шторки, екрана блокування і в повноекранних застосунках. */
+    private void updateBarVisibility() {
+        if (bar != null) bar.setHidden(fullscreen || shadeOpen || locked);
+    }
 
     private void setFullscreen(boolean fs) {
         if (fs == fullscreen) return;
         fullscreen = fs;
         Log.i(TAG, "fullscreen " + fs);
-        if (bar != null) bar.setFullscreen(fs);
+        updateBarVisibility();
         render();
     }
 
@@ -379,19 +389,23 @@ public class IslandService extends AccessibilityService
         boolean on = Prefs.b(this, Prefs.ENABLED);
         String shade = Prefs.s(this, Prefs.SHADE_BLOCK);
         boolean block = on && ("always".equals(shade) || ("lock".equals(shade) && locked));
-        // вікно рядка стану потрібне й для того, щоб знати, коли застосунок на весь екран
-        if (on && screenOn) bar.show(); else bar.hide();
-        boolean custom = on && bar.added() && Prefs.b(this, Prefs.SB_CUSTOM) && (Shell.granted() || Tweaks.hidingSystem() || forceBar);
+        boolean want = on && screenOn && Prefs.b(this, Prefs.SB_CUSTOM) && (Shell.granted() || Tweaks.hidingSystem() || forceBar);
+        if (want) {
+            boolean was = bar.added();
+            bar.show();
+            if (!was && bar.added()) win.raise();
+        } else bar.hide();
+        boolean custom = want && bar.added();
         bar.setActive(custom);
         customBar = custom;
+        updateBarVisibility();
         if (custom) {
-            bar.showIcons = Prefs.b(this, Prefs.SB_ICONS);
+            bar.showIcons = false;                      // значки сповіщень — в острові, біля годинника їх немає
             bar.showClock = !Prefs.b(this, Prefs.HIDE_CLOCK);
             bar.update();
-            bar.setNotifications(NotifListener.loud(), getPackageName());
             Tweaks.statusBar(block, true, true, true);
         } else {
-            Tweaks.statusBar(block, on && !Prefs.b(this, Prefs.SB_ICONS), on && Prefs.b(this, Prefs.HIDE_CLOCK), on && coversRight);
+            Tweaks.statusBar(block, on && Prefs.b(this, Prefs.NOTIF_SHOW), on && Prefs.b(this, Prefs.HIDE_CLOCK), on && coversRight);
         }
     }
 
@@ -458,13 +472,76 @@ public class IslandService extends AccessibilityService
             else if (it.type == Item.ALARM) alarmRing = it;
             else seen.add(it.key);   // старі повідомлення не вистрибують
         }
+        // сповіщення, що вже є в шторці, — одразу в острові (значками), без розгортання
+        java.util.Set<String> ex = Prefs.excluded(this);
+        for (StatusBarNotification sbn : NotifListener.loud()) {
+            String p = sbn.getPackageName();
+            if (getPackageName().equals(p) || "android".equals(p) || "com.android.systemui".equals(p) || ex.contains(p)) continue;
+            Item it = Item.from(this, sbn, false);
+            if (it != null && it.type == Item.MESSAGE && !pending.containsKey(it.key)) pending.put(it.key, it);
+        }
+        refreshShade();
+    }
+
+    // ---- значки сповіщень в острові: стільки, скільки їх у шторці ----
+
+    private final List<Drawable> shadeIcons = new ArrayList<>();
+    private int shadeCount;
+    private String shadeSig = "";
+
+    private final Runnable shadeR = new Runnable() { @Override public void run() { refreshShade(); } };
+
+    private void scheduleShade() {
+        h.removeCallbacks(shadeR);
+        h.postDelayed(shadeR, 120);
+    }
+
+    /** Ті самі сповіщення, що система показала б значками в рядку стану (без тихих, без плеєра, дзвінка, таймера, навігації). */
+    private void refreshShade() {
+        List<StatusBarNotification> l = NotifListener.loud();
+        java.util.Collections.sort(l, new java.util.Comparator<StatusBarNotification>() {
+            @Override public int compare(StatusBarNotification a, StatusBarNotification b) { return Long.compare(b.getPostTime(), a.getPostTime()); }
+        });
+        java.util.Set<String> ex = Prefs.excluded(this);
+        LinkedHashMap<String, StatusBarNotification> byPkg = new LinkedHashMap<>();
+        int count = 0;
+        StringBuilder sig = new StringBuilder();
+        for (StatusBarNotification sbn : l) {
+            String p = sbn.getPackageName();
+            Notification n = sbn.getNotification();
+            if (n == null || getPackageName().equals(p) || "android".equals(p) || "com.android.systemui".equals(p) || ex.contains(p)) continue;
+            Bundle e = n.extras;
+            if (e != null && e.containsKey(Notification.EXTRA_MEDIA_SESSION)) continue;
+            if (Notification.CATEGORY_CALL.equals(n.category)) continue;
+            if (sbn.isOngoing() && (Item.isNav(p) || (e != null && e.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)))) continue;
+            if (Notification.CATEGORY_ALARM.equals(n.category) && n.fullScreenIntent != null) continue;
+            if (!byPkg.containsKey(p)) byPkg.put(p, sbn);
+            if ((n.flags & Notification.FLAG_GROUP_SUMMARY) == 0) count++;
+            sig.append(sbn.getKey()).append(';');
+        }
+        count = Math.max(count, byPkg.size());
+        String ns = sig.toString();
+        if (ns.equals(shadeSig)) return;
+        shadeSig = ns;
+        shadeCount = count;
+        shadeIcons.clear();
+        for (StatusBarNotification sbn : byPkg.values()) {
+            Drawable d = null;
+            try { d = sbn.getNotification().getSmallIcon().loadDrawable(this); } catch (Throwable ignored) {}
+            if (d == null) d = getDrawable(R.drawable.ic_bell);
+            d = d.mutate();
+            d.setTint(Ui.WHITE);
+            shadeIcons.add(d);
+        }
+        // у списку для розгортання лишаються лише ті, що ще є в шторці
+        render();
     }
 
     void onPosted(StatusBarNotification sbn, int importance) {
         if (!started) return;
         String pkg = sbn.getPackageName();
         if (getPackageName().equals(pkg)) return;
-        refreshBarIcons();
+        scheduleShade();
         Item it = Item.from(this, sbn, Prefs.b(this, Prefs.SHOW_IMAGES));
         if (it == null) {
             onRemoved(sbn.getKey());
@@ -549,16 +626,7 @@ public class IslandService extends AccessibilityService
         try { return Long.parseLong(Prefs.s(this, Prefs.POPUP)) * 1000L; } catch (Throwable t) { return 7000; }
     }
 
-    private void refreshBarIcons() {
-        if (bar != null && bar.visible()) {
-            h.removeCallbacks(barIconsR);
-            h.postDelayed(barIconsR, 150);
-        }
-    }
 
-    private final Runnable barIconsR = new Runnable() {
-        @Override public void run() { if (bar != null) bar.setNotifications(NotifListener.loud(), getPackageName()); }
-    };
 
     void onRemoved(String key) {
         if (!started || key == null) return;
@@ -568,7 +636,7 @@ public class IslandService extends AccessibilityService
         if (nav != null && key.equals(nav.key)) { nav = null; navExpanded = false; }
         if (alarmRing != null && key.equals(alarmRing.key)) { alarmRing = null; alarmMin = false; }
         if (alertItem != null && key.equals(alertItem.key)) { alertOn = false; alertItem = null; }   // тривога зникла зі шторки
-        refreshBarIcons();
+        scheduleShade();
         pending.remove(key);
         seen.remove(key);
         if (expanded != null && key.equals(expanded.key) && !hold) collapseNotif();
@@ -586,7 +654,6 @@ public class IslandService extends AccessibilityService
         @Override public void run() {
             long now = SystemClock.uptimeMillis();
             if (expanded != null && !hold && now >= expandedUntil) collapseNotif();
-            if (!pending.isEmpty() && now >= pendingUntil) pending.clear();
             if (shotUri != null && now >= shotUntil) shotUri = null;
             if (navExpanded && now >= navExpandedUntil) navExpanded = false;
             if (alertOn && now >= alertUntil) alertOn = false;
@@ -601,7 +668,6 @@ public class IslandService extends AccessibilityService
         h.removeCallbacks(tickR);
         long now = SystemClock.uptimeMillis(), next = Long.MAX_VALUE;
         if (expanded != null && !hold) next = Math.min(next, expandedUntil);
-        if (!pending.isEmpty()) next = Math.min(next, pendingUntil);
         if (chargingUntil > now) next = Math.min(next, chargingUntil);
         if (tUntil > now) next = Math.min(next, tUntil);
         if (volUntil > now) next = Math.min(next, volUntil);
@@ -843,7 +909,9 @@ public class IslandService extends AccessibilityService
         if (torchOn) { compactIcon(g, "torch", R.drawable.ic_torch, Ui.YELLOW, "Увімкнено"); return; }
         if (nav != null && Prefs.b(this, Prefs.NAV)) { compactNav(g); return; }
         if (timer != null) { compactTimer(g); return; }
-        if (!pending.isEmpty() && !locked) { compactNotif(g); return; }
+        boolean notifPill = !locked && Prefs.b(this, Prefs.NOTIF_SHOW) && (shadeCount > 0 || !pending.isEmpty());
+        if (mediaOk && playing(media)) { compactMedia(g); return; }
+        if (notifPill) { compactNotif(g); return; }
         if (mediaOk) { compactMedia(g); return; }
         if (Prefs.b(this, Prefs.ALARM) && st != null && st.nextAlarm() > 0) { compactAlarm(g); return; }
         compactKind = "idle";
@@ -1112,7 +1180,7 @@ public class IslandService extends AccessibilityService
     }
 
     private void done(Item it) {
-        pending.remove(it.key);
+        if ("demo".equals(it.key)) pending.remove(it.key);   // справжні лишаються, поки вони є в шторці
         collapseNotif();
         render();
         tick();
@@ -1382,7 +1450,8 @@ public class IslandService extends AccessibilityService
     private void compactMedia(IslandWindow.Geo g) {
         MediaMetadata md = media.getMetadata();
         boolean play = playing(media);
-        String id = "c_media:" + media.getPackageName() + ":" + mediaTitle(md) + ":" + play;
+        int badge = Prefs.b(this, Prefs.MEDIA_BADGE) && !locked ? shadeCount : 0;
+        String id = "c_media:" + media.getPackageName() + ":" + mediaTitle(md) + ":" + play + ":" + badge;
         compactKind = "c_media";
         if (win.current(id, g)) { animateBars(); return; }
         int btn = Ui.dp(this, 30);
@@ -1390,9 +1459,24 @@ public class IslandService extends AccessibilityService
         a.addView(Ui.iconButton(this, R.drawable.ic_prev2, Ui.WHITE, Ui.BTN, btn, Ui.dp(this, 14), "Попередня пісня"));
         View art = artView(md, Ui.dp(this, 26), Ui.dp(this, 7), Ui.dp(this, 14));
         if (!play) art.setAlpha(0.55f);
-        LinearLayout.LayoutParams artL = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
+        // синя цятка з числом сповіщень на обкладинці (якщо так вибрано)
+        FrameLayout artBox = new FrameLayout(this);
+        artBox.setClipChildren(false);
+        artBox.addView(art, new FrameLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26), Gravity.BOTTOM | Gravity.START));
+        if (badge > 0) {
+            TextView dot = Ui.text(this, String.valueOf(badge), 9, Ui.WHITE, true);
+            dot.setGravity(Gravity.CENTER);
+            dot.setMinWidth(Ui.dp(this, 15));
+            dot.setPadding(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+            android.graphics.drawable.GradientDrawable bg = Ui.round(Ui.BLUE, Ui.dp(this, 8));
+            bg.setStroke(Ui.dp(this, 1.5f), 0xFF000000);
+            dot.setBackground(bg);
+            artBox.addView(dot, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 15), Gravity.TOP | Gravity.END));
+            dot.setContentDescription(badge + " сповіщень");
+        }
+        LinearLayout.LayoutParams artL = new LinearLayout.LayoutParams(Ui.dp(this, badge > 0 ? 33 : 26), Ui.dp(this, badge > 0 ? 32 : 26));
         artL.leftMargin = Ui.dp(this, 8);
-        a.addView(art, artL);
+        a.addView(artBox, artL);
         LinearLayout b = Ui.row(this);
         if (play) b.addView(barsView(16));
         else {
@@ -1490,25 +1574,49 @@ public class IslandService extends AccessibilityService
 
     // ---- компактні ----
 
+    /** Значки сповіщень біля камери (поки вони є в шторці). А — значки ліворуч, число праворуч; Б — значки обабіч камери. */
     private void compactNotif(IslandWindow.Geo g) {
-        Item last = null;
-        for (Item i : pending.values()) last = i;
-        int n = pending.size();
-        String id = "c_notif:" + last.key + ":" + n;
+        Item last = lastPending();
+        List<Drawable> icons = new ArrayList<>(shadeIcons);
+        int n = Math.max(shadeCount, pending.size());
+        if (icons.isEmpty() && last != null) icons.add(last.appIcon != null ? last.appIcon : getDrawable(R.drawable.ic_bell));
+        boolean b2 = "b".equals(Prefs.s(this, Prefs.NOTIF_STYLE));
+        String id = "c_notif:" + (b2 ? "b:" : "a:") + n + ":" + shadeSig + (last != null ? last.key : "");
         compactKind = "c_notif";
         if (win.current(id, g)) return;
-        // вузька таблетка: аватар і число нових — вміщається між годинником і значками
-        View a = avatar(last.avatar != null ? last.avatar : last.appIcon, last.title, Ui.dp(this, 24));
-        TextView b = Ui.text(this, String.valueOf(n), 11, Ui.WHITE, true);
-        b.setGravity(Gravity.CENTER);
-        b.setMinWidth(Ui.dp(this, 18));
-        b.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
-        b.setBackground(Ui.round(Ui.BLUE, Ui.dp(this, 9)));
-        b.setLayoutParams(new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 18)));
-        b.setContentDescription(n + " нових сповіщень");
-        if (last.alert == 1) { win.nextBg = 0xFF3B0D0C; win.nextStroke = Ui.RED; }
+        int sz = Ui.dp(this, 16);
+        LinearLayout a = Ui.row(this), b = Ui.row(this);
+        int leftN = b2 ? Math.min(2, icons.size()) : Math.min(3, icons.size());
+        for (int i = 0; i < leftN; i++) addIcon(a, icons.get(i), sz);
+        if (b2) {
+            if (icons.size() > 2) addIcon(b, icons.get(2), sz);
+            if (icons.size() > 3) {
+                TextView more = Ui.text(this, "+" + (icons.size() - 3), 12, Ui.GREY, true);
+                LinearLayout.LayoutParams ml = Ui.wrap();
+                ml.leftMargin = Ui.dp(this, 6);
+                b.addView(more, ml);
+            }
+        } else {
+            TextView c = Ui.text(this, String.valueOf(n), 11, Ui.WHITE, true);
+            c.setGravity(Gravity.CENTER);
+            c.setMinWidth(Ui.dp(this, 18));
+            c.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
+            c.setBackground(Ui.round(Ui.BLUE, Ui.dp(this, 9)));
+            b.addView(c, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Ui.dp(this, 18)));
+        }
+        a.setContentDescription(n + " сповіщень");
+        if (last != null && last.alert == 1) { win.nextBg = 0xFF3B0D0C; win.nextStroke = Ui.RED; }
         win.nextSize = IslandWindow.NARROW;
-        win.compact(id, g, a, b);
+        win.compact(id, g, a, b.getChildCount() > 0 ? b : null);
+    }
+
+    private void addIcon(LinearLayout row, Drawable d, int sz) {
+        ImageView iv = new ImageView(this);
+        iv.setImageDrawable(d);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(sz, sz);
+        if (row.getChildCount() > 0) p.leftMargin = Ui.dp(this, 6);
+        row.addView(iv, p);
     }
 
     private void compactCall(IslandWindow.Geo g) {
@@ -1673,7 +1781,7 @@ public class IslandService extends AccessibilityService
         tiles.add(tile(nt, op.isEmpty() ? "Мережа" : op, bars(st.level), new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)));
         Bar.BatteryView bv = new Bar.BatteryView(this);
         bv.setLevel(st.battery, st.charging);
-        bv.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 14)));
+        bv.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 18)));
         tiles.add(tile(bv, "Батарея", st.battery >= 0 ? st.battery + "%" : "—", new Intent(Intent.ACTION_POWER_USAGE_SUMMARY)));
         boolean bt = st.btOn(), bta = st.btAudio();
         tiles.add(tile(Ui.image(this, Ui.icon(this, R.drawable.ic_bt, bt ? Ui.BLUE : Ui.GREY), Ui.dp(this, 20)),
@@ -1858,8 +1966,8 @@ public class IslandService extends AccessibilityService
         vibrate();
         switch (compactKind) {
             case "c_notif":
-                Item last = null;
-                for (Item i : pending.values()) last = i;
+                Item last = lastPending();
+                if (last == null) { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS); return; }
                 if (last != null) {
                     expanded = last;
                     hold = false;
