@@ -1,0 +1,83 @@
+--------- beginning of main
+12-06 15:17:54.400  2584  2584 I Ostriv  : listener connected
+12-06 15:17:54.640  2584  2584 I Ostriv  : geo 1080x2400:[0,0][136,136]:0
+12-06 15:17:54.649  2584  2584 I Ostriv  : show idle @-26,0 188x188
+12-06 15:17:54.687  2584  2584 I Ostriv  : heads-up 0
+12-06 15:17:54.706  2584  2584 I Ostriv  : service connected
+12-06 15:17:54.768  2584  3115 I Ostriv  : screenshots: found 0, trashed 0
+12-06 15:17:54.771  2584  2584 I Ostriv  : show idle @-26,0 188x188
+12-06 15:17:56.940  2584  2584 I Ostriv  : bar shown h=136
+12-06 15:17:57.582  2584  2584 I Ostriv  : bar active true
+12-06 15:18:03.422  2584  2584 I Ostriv  : shade true
+12-06 15:18:08.402  2584  2584 I Ostriv  : shade false
+12-06 15:18:10.186  2584  2584 I Ostriv  : bar dark true
+12-06 15:18:10.466  2584  2584 I Ostriv  : show panel:trueH4100truetruefalsefalsefalse2 @26,11 1027x-2
+12-06 15:18:17.403  2584  2584 I Ostriv  : show idle @-26,0 188x188
+12-06 15:18:25.254  2584  2584 I Ostriv  : show idle @-26,0 188x188
+12-06 15:18:25.255  2584  2584 I Ostriv  : show idle @-26,0 188x188
+12-06 15:18:25.255  2584  2584 I Ostriv  : show idle @-26,0 188x188
+12-06 15:18:25.258  2584  2584 I Ostriv  : show update:9.9.9:null @26,11 1027x-2
+12-06 15:18:31.946  2584  2584 I Ostriv  : show c_preview:150:0:0:0 @11,0 394x149
+12-06 15:18:34.785  2584  2584 I Ostriv  : bar dark false
+12-06 15:18:35.013  2584  2584 I Ostriv  : show update:9.9.9:null @26,11 1027x-2
+12-06 15:18:38.122  2584  2584 I Ostriv  : show c_preview:150:0:0:0 @11,0 394x149
+12-06 15:18:41.551  2584  2584 I Ostriv  : show idle @-26,0 188x188
+12-06 15:18:44.791  2584  2584 I Ostriv  : bar dark true
+12-06 15:18:46.712  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test1|2000:1796570326294 @26,11 1027x-2
+12-06 15:18:53.729  2584  2584 I Ostriv  : show c_notif:a:1:0|com.android.shell|2020|test1|2000@1796570326294;0|com.android.shell|2020|test1|2000 @11,0 394x149
+12-06 15:18:57.727  2584  2584 I Ostriv  : touch 2 306,74
+12-06 15:18:57.738  2584  2584 I Ostriv  : touch cancelled
+12-06 15:18:57.738  2584  2584 I Ostriv  : swipe 3 on c_notif
+12-06 15:18:57.778  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test1|2000:1796570326294 @26,11 1027x-2
+12-06 15:19:01.160  2584  2584 I Ostriv  : touch 3 900,234
+12-06 15:19:01.368  2584  2584 I Ostriv  : swipe 1 on notif
+12-06 15:19:01.410  2584  2584 I Ostriv  : show c_notif:a:1:0|com.android.shell|2020|test1|2000@1796570326294; @11,0 394x149
+12-06 15:19:02.379  2584  2584 I Ostriv  : show idle @-26,0 188x188
+12-06 15:19:06.355  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test3|2000:1796570346123 @26,11 1027x-2
+12-06 15:19:08.381  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test4|2000:1796570348155 @26,11 1027x-2
+12-06 15:19:15.393  2584  2584 I Ostriv  : show c_notif:a:2:0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.android.shell|2020|test4|2000 @11,0 394x149
+12-06 15:19:16.631  2584  2584 I Ostriv  : touch 2 109,74
+12-06 15:19:16.831  2584  2584 I Ostriv  : swipe 2 on c_notif
+12-06 15:19:16.836  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test3|2000:1796570346123 @26,11 1027x-2
+12-06 15:19:25.267  2584  4971 I Ostriv  : update check: latest 1.0.21, installed 1.0.24
+12-06 15:19:25.268  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test3|2000:1796570346123 @26,11 1027x-2
+12-06 15:19:25.284  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test3|2000:1796570346123 @26,11 1027x-2
+12-06 15:19:26.855  2584  2584 I Ostriv  : show c_notif:a:2:0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.android.shell|2020|test4|2000 @11,0 394x149
+12-06 15:20:16.030  2584  2584 I Ostriv  : show c_flash:svitlo:Світло є @11,0 540x149
+12-06 15:20:16.032  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|svitlo1|2000:1796570415817 @26,11 1027x-2
+12-06 15:20:18.832  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|alert1|2000:1796570418621 @26,11 1027x-2
+12-06 15:20:25.855  2584  2584 I Ostriv  : show c_alert @11,0 550x149
+12-06 15:20:28.172  2584  2584 I Ostriv  : touch 2 423,74
+12-06 15:20:28.381  2584  2584 I Ostriv  : swipe 1 on c_alert
+12-06 15:20:28.383  2584  2584 I Ostriv  : show c_flash:svitlo:Світло є @11,0 540x149
+12-06 15:20:31.491  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|alert3|2000:1796570431284 @26,11 1027x-2
+12-06 15:20:33.588  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|alert2|2000:1796570433379 @26,11 1027x-2
+12-06 15:20:40.614  2584  2584 I Ostriv  : show c_flash:allclear:Відбій @11,0 476x149
+12-06 15:20:42.470  2584  2584 I Ostriv  : shade true
+12-06 15:20:43.607  2584  2584 I Ostriv  : show c_notif:a:5:0|com.android.shell|2020|alert2|2000@1796570433379;0|com.android.shell|2020|alert3|2000@1796570431284;0|com.android.shell|2020|svitlo1|2000@1796570415817;0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.android.shell|2020|alert2|2000 @11,0 394x149
+12-06 15:20:44.030  2584  2584 I Ostriv  : show shot:1000000019 @26,11 1027x-2
+12-06 15:20:47.154  2584  2584 I Ostriv  : shade false
+12-06 15:20:51.051  2584  2584 I Ostriv  : show c_notif:a:5:0|com.android.shell|2020|alert2|2000@1796570433379;0|com.android.shell|2020|alert3|2000@1796570431284;0|com.android.shell|2020|svitlo1|2000@1796570415817;0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.android.shell|2020|alert2|2000 @11,0 394x149
+12-06 15:20:51.774  2584  2584 I Ostriv  : geo 2400x1080:[0,944][136,1080]:1
+12-06 15:20:51.775  2584  2584 I Ostriv  : show c_notif:a:5:0|com.android.shell|2020|alert2|2000@1796570433379;0|com.android.shell|2020|alert3|2000@1796570431284;0|com.android.shell|2020|svitlo1|2000@1796570415817;0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.android.shell|2020|alert2|2000 @0,918 369x162
+12-06 15:20:55.405  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test2|2000:1796570455197 @0,345 1155x-2
+12-06 15:20:57.685  2584  2584 I Ostriv  : geo 1080x2400:[0,0][136,136]:0
+12-06 15:20:57.702  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test2|2000:1796570455197 @26,11 1027x-2
+12-06 15:21:02.429  2584  2584 I Ostriv  : show c_notif:a:6:0|com.android.shell|2020|test2|2000@1796570455197;0|com.android.shell|2020|alert2|2000@1796570433379;0|com.android.shell|2020|alert3|2000@1796570431284;0|com.android.shell|2020|svitlo1|2000@1796570415817;0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.android.shell|2020|test2|2000 @11,0 394x149
+12-06 15:21:03.871  2584  2584 I Ostriv  : show call:0|com.google.android.dialer|1|null|10130:1796570463613:false @26,11 1027x-2
+12-06 15:21:07.018  2584  2584 I Ostriv  : show c_notif:a:6:0|com.android.shell|2020|test2|2000@1796570455197;0|com.android.shell|2020|alert2|2000@1796570433379;0|com.android.shell|2020|alert3|2000@1796570431284;0|com.android.shell|2020|svitlo1|2000@1796570415817;0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.android.shell|2020|test2|2000 @11,0 394x149
+12-06 15:21:08.195  2584  2584 I Ostriv  : show c_notif:a:6:0|com.google.android.dialer|1|GroupSummary_MissedCall|10130@1796570467787;0|com.android.shell|2020|test2|2000@1796570455197;0|com.android.shell|2020|alert2|2000@1796570433379;0|com.android.shell|2020|alert3|2000@1796570431284;0|com.android.shell|2020|svitlo1|2000@1796570415817;0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.android.shell|2020|test2|2000 @11,0 394x149
+12-06 15:21:08.695  2584  2584 I Ostriv  : show notif:0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130:1796570468468 @26,11 1027x-2
+12-06 15:21:15.715  2584  2584 I Ostriv  : show c_notif:a:7:0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130@1796570468468;0|com.google.android.dialer|1|GroupSummary_MissedCall|10130@1796570467787;0|com.android.shell|2020|test2|2000@1796570455197;0|com.android.shell|2020|alert2|2000@1796570433379;0|com.android.shell|2020|alert3|2000@1796570431284;0|com.android.shell|2020|svitlo1|2000@1796570415817;0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130 @11,0 492x149
+12-06 15:21:17.390  2584  2584 I Ostriv  : bar tap bat
+12-06 15:21:24.458  2584  2584 I Ostriv  : show c_call:0|com.google.android.dialer|1|null|10130:false:0:Sensitive notification content hidden @11,0 752x149
+12-06 15:21:26.304  2584  2584 I Ostriv  : show c_notif:a:7:0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130@1796570468468;0|com.google.android.dialer|1|GroupSummary_MissedCall|10130@1796570467787;0|com.android.shell|2020|test2|2000@1796570455197;0|com.android.shell|2020|alert2|2000@1796570433379;0|com.android.shell|2020|alert3|2000@1796570431284;0|com.android.shell|2020|svitlo1|2000@1796570415817;0|com.android.shell|2147483647|ranker_group|2000|ranker_group@1796570348374;0|com.android.shell|2020|test4|2000@1796570348155;0|com.android.shell|2020|test3|2000@1796570346123;0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130 @11,0 492x149
+12-06 15:21:29.211  2584  2584 I Ostriv  : show c_notif:a:1:0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130@1796570468468;0|com.google.android.dialer|1|GroupSummary_MissedCall|10130@1796570467787;0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130 @11,0 394x149
+12-06 15:22:00.471  2584  2584 I Ostriv  : show notif:0|com.android.shell|2020|test5|2000:1796570520261 @26,11 1027x-2
+12-06 15:22:07.496  2584  2584 I Ostriv  : show c_notif:a:2:0|com.android.shell|2020|test5|2000@1796570520261;0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130@1796570468468;0|com.google.android.dialer|1|GroupSummary_MissedCall|10130@1796570467787;0|com.android.shell|2020|test5|2000 @11,0 492x149
+12-06 15:22:11.344  2584  2584 I Ostriv  : bar dark false
+12-06 15:22:12.535  2584  2584 I Ostriv  : fullscreen true
+12-06 15:22:12.535  2584  2584 I Ostriv  : hide
+12-06 15:22:17.222  2584  2584 I Ostriv  : fullscreen false
+12-06 15:22:17.231  2584  2584 I Ostriv  : show c_notif:a:2:0|com.android.shell|2020|test5|2000@1796570520261;0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10130@1796570468468;0|com.google.android.dialer|1|GroupSummary_MissedCall|10130@1796570467787;0|com.android.shell|2020|test5|2000 @11,0 492x149
+12-06 15:22:18.429  2584  2584 I Ostriv  : bar dark true

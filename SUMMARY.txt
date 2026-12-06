@@ -1,0 +1,73 @@
+Збірка: a634b59dc20fd2328e01e3509e6b9ca38e044460 · run 24
+Збірка: true · підпис постійним ключем: true · тести: success
+
+== test-api35
+✅ встановлення APK (Android API 35)
+✅ екран налаштувань відкрився
+✅ острів запустився (спеціальні можливості)
+✅ доступ до сповіщень підключився
+✅ стандартні спливаючі сповіщення сховано, поки острів працює
+✅ свій рядок стану: більший годинник, мережа, батарея
+✅ шторка відкрита — свій рядок стану сховано
+✅ шторку закрили — свій рядок стану знову видно
+✅ панель усіх значків (дотик, коли сповіщень немає)
+✅ картка «Нова версія» з кнопками «Оновити» і «Пізніше»
+✅ екран «Розмір і положення» з живим показом таблетки
+✅ екран «Рядок стану: розмір і положення» відкрився
+✅ нове сповіщення розгорнулось в острові
+✅ за кілька секунд згорнулось у таблетку біля камери
+✅ свайп вниз по таблетці розгортає повідомлення
+✅ свайп вліво очищає повідомлення
+✅ …і воно зникло зі шторки
+✅ свайп вправо по таблетці показує наступне повідомлення
+✅ значки сповіщень в острові тримаються, поки вони в шторці
+ℹ️ емулятор не передав натискання кнопки гучності острову — перевірити на телефоні
+✅ «Світло»: значок «Світло є» у таблетці
+✅ тривога: розгорнулось із червоною обвідкою, потім червона таблетка
+✅ свайп уліво прибирає червону таблетку тривоги
+✅ …і вона більше не показується
+✅ відбій: червона таблетка змінилась на «Відбій»
+✅ щойно зроблений скриншот з'явився в острові
+✅ у горизонтальному положенні острів теж показується
+✅ вхідний дзвінок в острові
+✅ дотик до батареї в рядку стану
+ℹ️ дзвінок в острові: набір 
+ℹ️ будильник не поставився на емуляторі (немає «Годинника») — перевірити на телефоні
+✅ застосунок на весь екран: острів ховається
+✅ вийшли з повного екрана: острів знову видно
+ℹ️ колір рядка стану підлаштовується під тло: темний текст: true
+✅ застосунок не падав
+✅ після вимкнення острова стандартні спливаючі повернулись
+
+== збірка (кінець)
+BUILD SUCCESSFUL in 17s
+
+> Task :compileReleaseJavaWithJavac
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+  reason: class file for androidx.annotation.RestrictTo$Scope not found
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+7 warnings
+
+> Task :dexBuilderRelease
+> Task :mergeReleaseGlobalSynthetics
+> Task :mergeDexRelease
+> Task :sdkReleaseDependencyData
+> Task :compileReleaseArtProfile
+> Task :validateSigningRelease
+> Task :writeReleaseAppMetadata
+> Task :writeReleaseSigningConfigVersions
+> Task :optimizeReleaseResources
+> Task :packageRelease
+> Task :createReleaseApkListingFileRedirect
+> Task :assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/b-1796570119577.json
+
+BUILD SUCCESSFUL in 17s
+38 actionable tasks: 38 executed
