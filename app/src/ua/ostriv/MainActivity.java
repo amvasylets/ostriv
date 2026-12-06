@@ -204,11 +204,16 @@ public class MainActivity extends Activity {
         section("Рядок стану");
         c = card();
         c.addView(switchRow("Свій рядок стану", "Ліворуч більший годинник, праворуч Wi-Fi (без нього — 4G і сигнал) і батарея з відсотками всередині. Значки сповіщень — в острові", Prefs.SB_CUSTOM, 16));
+        c.addView(actionRow("Розмір і положення", "Годинник, мережа й батарея", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SizeActivity.class).putExtra("mode", "bar"));
+            }
+        }));
         c.addView(choiceRow("Заборона шторки", Prefs.SHADE_BLOCK, Prefs.SHADE_OPT));
         c.addView(switchRow("Ховати годинник", null, Prefs.HIDE_CLOCK, 16));
         divide(c);
         list.addView(c, gap(8));
-        list.addView(note("Коли острів ширший за вільне місце, права частина рядка стану ховається, а годинник лишається. Рядок стану острів змінює через Shizuku. Після перезавантаження телефона запусти Shizuku знову."));
+        list.addView(note("Що закриває острів, те на цей час ховається — лише воно, решта лишається на місці. Рядок стану острів змінює через Shizuku. Після перезавантаження телефона запусти Shizuku знову."));
 
         // Натискання на камеру
         section("Натискання на камеру");

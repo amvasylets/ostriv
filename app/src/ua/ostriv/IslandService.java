@@ -402,6 +402,7 @@ public class IslandService extends AccessibilityService
         if (custom) {
             bar.showIcons = false;                      // значки сповіщень — в острові, біля годинника їх немає
             bar.showClock = !Prefs.b(this, Prefs.HIDE_CLOCK);
+            bar.applySizes();
             bar.update();
             Tweaks.statusBar(block, true, true, true);
         } else {
