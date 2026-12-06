@@ -402,6 +402,7 @@ public class IslandService extends AccessibilityService
         if (custom) {
             bar.showIcons = false;                      // значки сповіщень — в острові, біля годинника їх немає
             bar.showClock = !Prefs.b(this, Prefs.HIDE_CLOCK);
+            bar.wifiOffIcon = "icon".equals(Prefs.s(this, Prefs.WIFI_ON));
             bar.applySizes();
             bar.update();
             Tweaks.statusBar(block, true, true, true);
@@ -946,6 +947,74 @@ public class IslandService extends AccessibilityService
 
     @Override public void onFullscreen(boolean fs) {}
 
+    // ---- дотики в рядку стану ----
+
+    @Override public void onBarTap(String what) {
+        Log.i(TAG, "bar tap " + what);
+        tickVibrate();
+        switch (what) {
+            case "clock":                                   // будильники
+                startSafe(new Intent(AlarmClock.ACTION_SHOW_ALARMS));
+                break;
+            case "wifi":                                    // вимкнути Wi-Fi
+                toggle("cmd wifi set-wifi-enabled disabled || svc wifi disable", new Intent(Settings.Panel.ACTION_WIFI));
+                break;
+            case "wifioff":                                 // увімкнути Wi-Fi
+                wifiOn();
+                break;
+            case "net": {                                   // мобільний інтернет: увімкнути / вимкнути
+                boolean on = st == null || st.dataEnabled();
+                toggle(on ? "svc data disable" : "svc data enable", new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY));
+                break;
+            }
+            case "bat": {                                   // економія заряду: увімкнути / вимкнути
+                boolean on = st != null && st.saver();
+                toggle("cmd power set-mode " + (on ? 0 : 1), new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS));
+                break;
+            }
+            default: break;
+        }
+    }
+
+    @Override public void onBarLong(String what) {
+        Log.i(TAG, "bar long " + what);
+        if ("net".equals(what) && "long".equals(Prefs.s(this, Prefs.WIFI_ON))) { vibrate(); wifiOn(); }
+    }
+
+    @Override public void onBarSwipe(boolean right) {
+        performGlobalAction(right ? GLOBAL_ACTION_QUICK_SETTINGS : GLOBAL_ACTION_NOTIFICATIONS);
+    }
+
+    private void wifiOn() {
+        toggle("cmd wifi set-wifi-enabled enabled || svc wifi enable", new Intent(Settings.Panel.ACTION_WIFI));
+    }
+
+    /** Через Shizuku — одразу; без нього — відкрити відповідні налаштування. */
+    private void toggle(String cmd, Intent fallback) {
+        if (Shell.granted()) {
+            Shell.async(cmd, new Shell.Callback() {
+                @Override public void done(String out) {
+                    Log.i(TAG, "toggle: " + out);
+                    refreshBarSoon();
+                }
+            });
+        } else startSafe(fallback);
+    }
+
+    private void refreshBarSoon() {
+        h.postDelayed(new Runnable() { @Override public void run() { if (bar != null) bar.update(); } }, 700);
+        h.postDelayed(new Runnable() { @Override public void run() { if (bar != null) bar.update(); } }, 2500);
+    }
+
+    private void startSafe(Intent i) {
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Throwable t) {
+            Log.w(TAG, "start " + i.getAction(), t);
+        }
+    }
+
     @Override public void onBounds(int kind, Rect r) {
         Rect ir = (kind == IslandWindow.COMPACT || kind == IslandWindow.EXPANDED) ? r : null;
         if (bar != null) bar.setIsland(ir);
@@ -1219,24 +1288,45 @@ public class IslandService extends AccessibilityService
         head.addView(app, Ui.weight(1));
         col.addView(head, Ui.matchWrap());
 
+        boolean below = "below".equals(Prefs.s(this, Prefs.CALL_STYLE));
         LinearLayout main = Ui.row(this);
         main.addView(avatar(it.avatar, it.title, Ui.dp(this, 52)));
         LinearLayout names = Ui.col(this);
-        names.addView(Ui.oneLine(this, it.title != null ? it.title : "Невідомий номер", 17, Ui.WHITE, true));
+        CharSequence who = it.title != null ? it.title : "Невідомий номер";
+        if (below) names.addView(Ui.oneLine(this, who, 17, Ui.WHITE, true));      // один рядок на всю ширину
+        else {                                                                     // два рядки поруч із круглими кнопками
+            TextView nm = Ui.text(this, who, 17, Ui.WHITE, true);
+            nm.setMaxLines(2);
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            names.addView(nm);
+        }
         names.addView(Ui.oneLine(this, "дзвонить…", 13, Ui.GREY, false));
         LinearLayout.LayoutParams nl = Ui.weight(1);
         nl.leftMargin = Ui.dp(this, 12);
         main.addView(names, nl);
-        ImageButton no = Ui.iconButton(this, R.drawable.ic_phone_down, Ui.WHITE, Ui.RED, Ui.dp(this, 56), Ui.dp(this, 26), "Відхилити");
-        no.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { decline(it); } });
-        main.addView(no);
-        ImageButton yes = Ui.iconButton(this, R.drawable.ic_phone, Ui.WHITE, Ui.GREEN, Ui.dp(this, 56), Ui.dp(this, 24), "Прийняти");
-        LinearLayout.LayoutParams yl = new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56));
-        yl.leftMargin = Ui.dp(this, 10);
-        yes.setLayoutParams(yl);
-        yes.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { answer(it); } });
-        main.addView(yes);
+        View.OnClickListener onNo = new View.OnClickListener() { @Override public void onClick(View v) { decline(it); } };
+        View.OnClickListener onYes = new View.OnClickListener() { @Override public void onClick(View v) { answer(it); } };
+        if (!below) {
+            ImageButton no = Ui.iconButton(this, R.drawable.ic_phone_down, Ui.WHITE, Ui.RED, Ui.dp(this, 56), Ui.dp(this, 26), "Відхилити");
+            no.setOnClickListener(onNo);
+            main.addView(no);
+            ImageButton yes = Ui.iconButton(this, R.drawable.ic_phone, Ui.WHITE, Ui.GREEN, Ui.dp(this, 56), Ui.dp(this, 24), "Прийняти");
+            LinearLayout.LayoutParams yl = new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56));
+            yl.leftMargin = Ui.dp(this, 10);
+            yes.setLayoutParams(yl);
+            yes.setOnClickListener(onYes);
+            main.addView(yes);
+        }
         col.addView(main, topGap(8));
+        if (below) {
+            // прямокутні кнопки під ім'ям
+            LinearLayout big = Ui.row(this);
+            big.addView(callButton(R.drawable.ic_phone_down, "Відхилити", Ui.RED, onNo), new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1));
+            LinearLayout.LayoutParams yl = new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1);
+            yl.leftMargin = Ui.dp(this, 8);
+            big.addView(callButton(R.drawable.ic_phone, "Прийняти", Ui.GREEN, onYes), yl);
+            col.addView(big, topGap(12));
+        }
 
         LinearLayout btns = Ui.row(this);
         if (!ringMuted) {
@@ -1262,6 +1352,21 @@ public class IslandService extends AccessibilityService
         }
         if (btns.getChildCount() > 0) col.addView(btns, topGap(10));
         win.expanded(id, g, col);
+    }
+
+    private View callButton(int icon, String text, int bg, View.OnClickListener l) {
+        LinearLayout b = Ui.row(this);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(Ui.round(bg, Ui.dp(this, 16)));
+        b.addView(Ui.image(this, Ui.icon(this, icon, Ui.WHITE), Ui.dp(this, 22)));
+        TextView t = Ui.text(this, text, 15, Ui.WHITE, true);
+        LinearLayout.LayoutParams tl = Ui.wrap();
+        tl.leftMargin = Ui.dp(this, 8);
+        b.addView(t, tl);
+        b.setClickable(true);
+        b.setContentDescription(text);
+        b.setOnClickListener(l);
+        return b;
     }
 
     @SuppressWarnings("deprecation")

@@ -148,6 +148,19 @@ sleep 1; shot 04_horyzontalno
 A shell settings put system user_rotation 0; sleep 2
 A shell input keyevent 3; sleep 1
 
+# вхідний дзвінок (емулятор уміє «подзвонити» сам собі): ім'я й кнопки в острові
+A emu gsm call 0671234567 >/dev/null 2>&1; sleep 5
+if has 'show call:'; then ok "вхідний дзвінок в острові"; shot 11a_vkhidnyi
+else echo "ℹ️ емулятор не показав вхідний дзвінок — перевірити на телефоні" | tee -a out/results.txt; fi
+A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 3
+
+# дотик до батареї в рядку стані (без Shizuku відкриває налаштування економії заряду)
+BH=$(A logcat -d -s Ostriv:I | grep 'bar shown h=' | tail -1 | sed -E 's/.*h=([0-9]+).*/\1/')
+A shell input tap 1000 $(( ${BH:-100} / 2 ))
+check "дотик до батареї в рядку стану" "waitfor has 'bar tap bat'"
+sleep 2; shot 12_ekonomiia
+A shell input keyevent 3; sleep 1
+
 # вихідний дзвінок: поки абонент не взяв слухавку — «Виклик…», без лічильника
 A shell am start -a android.intent.action.CALL -d tel:5551234 >/dev/null 2>&1; sleep 3
 if has 'show c_call:'; then

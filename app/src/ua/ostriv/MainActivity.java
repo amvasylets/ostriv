@@ -179,6 +179,7 @@ public class MainActivity extends Activity {
         c.addView(switchRow("Показувати сповіщення в острові", null, Prefs.NOTIF_SHOW, 16));
         c.addView(switchRow("Ховати стандартні спливаючі", "Звичайні віконця згори не з'являються, поки острів працює", Prefs.HIDE_HEADS_UP, 16));
         c.addView(switchRow("Дзвінки в острові", "Коли телефон у руках. На заблокованому екрані дзвінок як завжди", Prefs.CALLS, 16));
+        c.addView(choiceRow("Вигляд дзвінка", Prefs.CALL_STYLE, Prefs.CALL_STYLE_OPT));
         c.addView(choiceRow("Значки сповіщень в острові", Prefs.NOTIF_STYLE, Prefs.NOTIF_STYLE_OPT));
         c.addView(switchRow("Цятка з числом на музиці", "Поки грає музика — синя цятка з числом сповіщень на обкладинці", Prefs.MEDIA_BADGE, 16));
         c.addView(choiceRow("Скільки тримати розгорнутим", Prefs.POPUP, Prefs.POPUP_OPT));
@@ -209,11 +210,12 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(MainActivity.this, SizeActivity.class).putExtra("mode", "bar"));
             }
         }));
+        c.addView(choiceRow("Як увімкнути Wi-Fi", Prefs.WIFI_ON, Prefs.WIFI_ON_OPT));
         c.addView(choiceRow("Заборона шторки", Prefs.SHADE_BLOCK, Prefs.SHADE_OPT));
         c.addView(switchRow("Ховати годинник", null, Prefs.HIDE_CLOCK, 16));
         divide(c);
         list.addView(c, gap(8));
-        list.addView(note("Що закриває острів, те на цей час ховається — лише воно, решта лишається на місці. Рядок стану острів змінює через Shizuku. Після перезавантаження телефона запусти Shizuku знову."));
+        list.addView(note("Дотик до годинника — будильники, до Wi-Fi — вимкнути, до «4G» — мобільний інтернет, до батареї — економія заряду (жовта батарея). Свайп униз — шторка. Що закриває острів, те на цей час ховається — лише воно, решта лишається на місці. Рядок стану острів змінює через Shizuku. Після перезавантаження телефона запусти Shizuku знову."));
 
         // Натискання на камеру
         section("Натискання на камеру");

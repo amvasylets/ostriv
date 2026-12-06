@@ -34,7 +34,14 @@ import java.util.Set;
  * Стандартні годинник і значки ховає Shizuku (cmd statusbar send-disable-flag).
  */
 final class Bar {
-    interface Host { void onFullscreen(boolean fs); }
+    interface Host {
+        void onFullscreen(boolean fs);
+        /** Дотик до годинника («clock»), Wi-Fi («wifi»), закресленого Wi-Fi («wifioff»), мережі («net»), батареї («bat»). */
+        void onBarTap(String what);
+        void onBarLong(String what);
+        /** Свайп униз від годинника (ліворуч) чи значків (праворуч) — відкрити шторку. */
+        void onBarSwipe(boolean right);
+    }
 
     /** Розмір годинника; число в батареї й «4G» — такого самого. */
     static final float TEXT_SP = 17;
@@ -46,7 +53,13 @@ final class Bar {
     private FrameLayout root;
     private LinearLayout left, right, icons;
     private TextClock clock;
-    private ImageView wifi;
+    private ImageView wifi, wifiOff;
+    /** Прозорі вікна над годинником і значками праворуч — ловлять дотики (решта рядка стану пропускає їх до системи). */
+    private FrameLayout touchL, touchR;
+    private WindowManager.LayoutParams tlpL, tlpR;
+    private boolean touchAdded, swiped;
+    /** Показувати тьмяний закреслений Wi-Fi, коли Wi-Fi вимкнено (дотик — увімкнути). */
+    boolean wifiOffIcon;
     private TextView net;
     private SignalView sig;
     private BatteryView bat;
@@ -91,13 +104,129 @@ final class Bar {
             Log.w(IslandService.TAG, "bar add failed", t);
             added = false;
         }
+        if (added) addTouch();
         update();
         return added;
+    }
+
+    // ---- дотики до годинника й значків ----
+
+    private void addTouch() {
+        touchL = touchView(false);
+        touchR = touchView(true);
+        tlpL = touchLp("OstrivBarTouchL");
+        tlpR = touchLp("OstrivBarTouchR");
+        try {
+            wm.addView(touchL, tlpL);
+            wm.addView(touchR, tlpR);
+            touchAdded = true;
+        } catch (Throwable t) {
+            Log.w(IslandService.TAG, "bar touch add failed", t);
+        }
+    }
+
+    private WindowManager.LayoutParams touchLp(String title) {
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.LEFT;
+        p.width = 1;
+        p.height = 1;
+        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        p.setFitInsetsTypes(0);
+        p.setTitle(title);
+        return p;
+    }
+
+    private FrameLayout touchView(final boolean isRight) {
+        final FrameLayout v = new FrameLayout(ctx);
+        v.setVisibility(View.GONE);
+        final android.view.GestureDetector gd = new android.view.GestureDetector(ctx, new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(android.view.MotionEvent e) { return true; }
+            @Override public boolean onSingleTapUp(android.view.MotionEvent e) {
+                String w = hit(isRight, e.getRawX());
+                if (w != null) host.onBarTap(w);
+                return true;
+            }
+            @Override public void onLongPress(android.view.MotionEvent e) {
+                if (swiped) return;
+                String w = hit(isRight, e.getRawX());
+                if (w != null) host.onBarLong(w);
+            }
+            @Override public boolean onScroll(android.view.MotionEvent e1, android.view.MotionEvent e2, float dx, float dy) {
+                if (!swiped && e1 != null && e2.getRawY() - e1.getRawY() > dp(18)) {
+                    swiped = true;
+                    host.onBarSwipe(isRight);
+                }
+                return true;
+            }
+        });
+        v.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View vv, android.view.MotionEvent ev) {
+                if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) swiped = false;
+                gd.onTouchEvent(ev);
+                return true;
+            }
+        });
+        return v;
+    }
+
+    /** Що під пальцем (лише видиме й не закрите островом). */
+    private String hit(boolean isRight, float x) {
+        if (!isRight) return shown(clock) ? "clock" : null;
+        View[] vs = {wifiOff, wifi, net, sig, bat};
+        String[] ids = {"wifioff", "wifi", "net", "net", "bat"};
+        int[] xy = new int[2];
+        String best = null;
+        float bestD = Float.MAX_VALUE;
+        for (int i = 0; i < vs.length; i++) {
+            if (!shown(vs[i])) continue;
+            vs[i].getLocationOnScreen(xy);
+            float c = xy[0] + vs[i].getWidth() / 2f, d = Math.abs(x - c);
+            if (d < bestD && d < vs[i].getWidth() / 2f + dp(10)) { bestD = d; best = ids[i]; }
+        }
+        return best;
+    }
+
+    private boolean shown(View v) {
+        return v.getVisibility() == View.VISIBLE && v.getWidth() > 0 && !hits(v);
+    }
+
+    /** Поставити вікна дотиків точно над годинником і групою праворуч. */
+    private void placeTouch() {
+        if (!touchAdded || root == null) return;
+        boolean on = added && active && !hidden;
+        place(touchL, tlpL, on && shown(clock), clock);
+        boolean anyRight = shown(wifiOff) || shown(wifi) || shown(net) || shown(sig) || shown(bat);
+        place(touchR, tlpR, on && anyRight, right);
+    }
+
+    private void place(FrameLayout tv, WindowManager.LayoutParams p, boolean show, View over) {
+        if (show && over.getWidth() > 0) {
+            int[] xy = new int[2];
+            over.getLocationOnScreen(xy);
+            int pad = dp(8);
+            int nx = Math.max(0, xy[0] - pad), nw = over.getWidth() + 2 * pad, nh = Math.max(barH, dp(24));
+            if (p.x != nx || p.width != nw || p.height != nh || p.y != 0) {
+                p.x = nx;
+                p.y = 0;
+                p.width = nw;
+                p.height = nh;
+                try { wm.updateViewLayout(tv, p); } catch (Throwable ignored) {}
+            }
+            if (tv.getVisibility() != View.VISIBLE) tv.setVisibility(View.VISIBLE);
+        } else if (tv.getVisibility() != View.GONE) tv.setVisibility(View.GONE);
     }
 
     void hide() {
         if (!added) return;
         try { wm.removeViewImmediate(root); } catch (Throwable ignored) {}
+        if (touchAdded) {
+            try { wm.removeViewImmediate(touchL); } catch (Throwable ignored) {}
+            try { wm.removeViewImmediate(touchR); } catch (Throwable ignored) {}
+            touchAdded = false;
+        }
         added = false;
         Log.i(IslandService.TAG, "bar hidden");
     }
@@ -140,6 +269,11 @@ final class Bar {
                 Gravity.START | Gravity.CENTER_VERTICAL));
 
         right = Ui.row(ctx);
+        wifiOff = new ImageView(ctx);
+        wifiOff.setImageResource(R.drawable.ic_wifi_off);
+        wifiOff.setAlpha(0.45f);
+        wifiOff.setVisibility(View.GONE);
+        right.addView(wifiOff, new LinearLayout.LayoutParams(dp(20), dp(20)));
         wifi = new ImageView(ctx);
         wifi.setImageResource(R.drawable.ic_wifi);
         right.addView(wifi, new LinearLayout.LayoutParams(dp(20), dp(20)));
@@ -196,6 +330,11 @@ final class Bar {
         wl.width = wifiBox;
         wl.height = wifiBox;
         wifi.setLayoutParams(wl);
+        LinearLayout.LayoutParams wol = (LinearLayout.LayoutParams) wifiOff.getLayoutParams();
+        wol.width = Math.round(wifiBox * 0.85f);
+        wol.height = Math.round(wifiBox * 0.85f);
+        wol.rightMargin = Math.round(netH * 0.3f);
+        wifiOff.setLayoutParams(wol);
         net.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, sizeForHeight(BOLD, "4G", netH));
         LinearLayout.LayoutParams sl = (LinearLayout.LayoutParams) sig.getLayoutParams();
         sl.width = Math.round(netH * 1.15f);
@@ -231,6 +370,7 @@ final class Bar {
     void setHidden(boolean hd) {
         hidden = hd;
         if (root != null) root.setVisibility(hd ? View.INVISIBLE : View.VISIBLE);
+        placeTouch();
     }
 
     /** Темний текст на світлому тлі (визначає острів за знімком верхньої смуги екрана). */
@@ -250,6 +390,7 @@ final class Bar {
             t.setShadowLayer(dp(2), 0, 0, sh);
         }
         wifi.setColorFilter(c);
+        wifiOff.setColorFilter(c);
         sig.setColor(c);
         bat.setColor(c);
         for (int i = 0; i < icons.getChildCount(); i++) ((ImageView) icons.getChildAt(i)).setColorFilter(c);
@@ -260,12 +401,15 @@ final class Bar {
         if (!added) return;
         boolean w = st.wifi;
         wifi.setVisibility(w ? View.VISIBLE : View.GONE);
+        wifiOff.setVisibility(!w && wifiOffIcon && !st.wifiEnabled() ? View.VISIBLE : View.GONE);
         String n = w ? "" : st.netName();
         net.setText(n);
         net.setVisibility(!w && !n.isEmpty() ? View.VISIBLE : View.GONE);
+        // мобільний інтернет вимкнено — «4G» тьмяне
+        net.setAlpha(st.dataEnabled() ? 1f : 0.4f);
         sig.setVisibility(!w && st.level >= 0 && st.hasSim() ? View.VISIBLE : View.GONE);
         sig.setLevel(st.level);
-        bat.setLevel(st.battery, st.charging);
+        bat.setLevel(st.battery, st.charging, st.saver());
         bat.setContentDescription(st.battery >= 0 ? "Батарея " + st.battery + "%" : "Батарея");
         clock.setVisibility(showClock ? View.VISIBLE : View.GONE);
         icons.setVisibility(showIcons ? View.VISIBLE : View.GONE);
@@ -312,6 +456,8 @@ final class Bar {
                 fade(net, hits(net));
                 fade(sig, hits(sig));
                 fade(bat, hits(bat));
+                fade(wifiOff, hits(wifiOff));
+                placeTouch();
             }
         });
     }
@@ -379,10 +525,16 @@ final class Bar {
             tp.setTextAlign(Paint.Align.CENTER);
         }
 
-        void setLevel(int l, boolean ch) {
-            if (l == level && ch == charging) return;
+        private boolean saver;
+
+        void setLevel(int l, boolean ch) { setLevel(l, ch, false); }
+
+        /** saver — економія заряду: батарея жовта, як в Android. */
+        void setLevel(int l, boolean ch, boolean sv) {
+            if (l == level && ch == charging && sv == saver) return;
             level = l;
             charging = ch;
+            saver = sv;
             invalidate();
         }
 
@@ -405,7 +557,7 @@ final class Bar {
             cv.drawRoundRect(new RectF(bodyW + s * 0.4f, h * 0.34f, w, h * 0.66f), nub / 2, nub / 2, p);
             // заливка
             int lv = Math.max(0, Math.min(100, level));
-            int fill = charging ? Ui.GREEN : lv <= 15 ? Ui.RED : color;
+            int fill = charging ? Ui.GREEN : saver ? 0xFFFFD60A : lv <= 15 ? Ui.RED : color;
             p.setColor(fill);
             p.setAlpha(255);
             float in = s * 1.5f;
@@ -432,7 +584,9 @@ final class Bar {
                 cv.save();
                 cv.clipRect(0, 0, fx, h);
                 boolean colored = fill != color;
-                if (colored) {                      // на зеленому / червоному — біле число
+                if (saver && !charging) {           // на жовтому — темне число
+                    tp.setColor(0xFF1C1C1E);
+                } else if (colored) {               // на зеленому / червоному — біле число
                     tp.setColor(Color.WHITE);
                 } else {                            // на білому — число «вирізане» (видно тло)
                     tp.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
