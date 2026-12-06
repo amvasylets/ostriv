@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- VPN увімкнено / вимкнено -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- чи ввімкнено Wi-Fi (для дотику до значка мережі) -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- заряд навушників -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- тип мережі (4G / 5G) у своєму рядку стану -->

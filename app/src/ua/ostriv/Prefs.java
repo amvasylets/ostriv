@@ -56,6 +56,10 @@ final class Prefs {
     static final String SB_ICONS = "sb_icons";
     /** Значки сповіщень в острові: «a» — значки ліворуч, число праворуч; «b» — значки обабіч камери. */
     static final String NOTIF_STYLE = "notif_style";
+    /** Як увімкнути Wi-Fi з рядка стану: «long» — довге натискання на «4G»; «icon» — тьмяний закреслений значок Wi-Fi. */
+    static final String WIFI_ON = "wifi_on";
+    /** Вхідний дзвінок: «two» — ім'я у два рядки, круглі кнопки; «below» — ім'я в один рядок, прямокутні кнопки нижче. */
+    static final String CALL_STYLE = "call_style";
     /** Музика + синя цятка з числом сповіщень на обкладинці. */
     static final String MEDIA_BADGE = "media_badge";
     // свій рядок стану: розмір (dp) і місце годинника, мережі, батареї
@@ -97,6 +101,8 @@ final class Prefs {
             {"camera", "Відкрити камеру"}, {"none", "Нічого"}};
     static final String[][] DAYS_OPT = {{"1", "1 день"}, {"3", "3 дні"}, {"7", "7 днів"}, {"14", "14 днів"}, {"30", "30 днів"}};
     static final String[][] NOTIF_STYLE_OPT = {{"a", "Ліворуч значки, праворуч число"}, {"b", "Значки обабіч камери"}};
+    static final String[][] WIFI_ON_OPT = {{"long", "Довге натискання на «4G»"}, {"icon", "Тьмяний закреслений значок Wi-Fi"}};
+    static final String[][] CALL_STYLE_OPT = {{"below", "Ім'я в один рядок, кнопки нижче"}, {"two", "Ім'я у два рядки, кнопки праворуч"}};
     static final String[][] POPUP_OPT = {{"4", "4 секунди"}, {"7", "7 секунд"}, {"12", "12 секунд"}, {"20", "20 секунд"}};
     static final String[][] ANIM_OPT = {{"iphone", "Як в iPhone"}, {"fast", "Швидка"}, {"none", "Без анімації"}};
 
@@ -138,6 +144,8 @@ final class Prefs {
             case SHOTS_DAYS: return "7";
             case POPUP: return "7";
             case NOTIF_STYLE: return "a";
+            case WIFI_ON: return "long";
+            case CALL_STYLE: return "below";
             case ANIM: return "iphone";
             default: return "";
         }

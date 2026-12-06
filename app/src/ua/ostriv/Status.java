@@ -60,6 +60,8 @@ final class Status {
             f.addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED);
             f.addAction(Intent.ACTION_TIME_CHANGED);
             f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+            f.addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            f.addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION);
             Intent b = ctx.registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
             if (b != null) battery(b);
         } catch (Throwable t) { Log.w(IslandService.TAG, "status rx", t); }
@@ -247,6 +249,21 @@ final class Status {
         if (t - System.currentTimeMillis() < 24 * 3600000L) return hm;
         String[] d = {"Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"};
         return d[c.get(Calendar.DAY_OF_WEEK) - 1] + " " + hm;
+    }
+
+    /** Wi-Fi увімкнений (навіть якщо ще не під'єднався). */
+    boolean wifiEnabled() {
+        try { return ctx.getSystemService(android.net.wifi.WifiManager.class).isWifiEnabled(); } catch (Throwable t) { return true; }
+    }
+
+    /** Мобільний інтернет увімкнений. */
+    boolean dataEnabled() {
+        try { return tm == null || tm.isDataEnabled(); } catch (Throwable t) { return true; }
+    }
+
+    /** Економія заряду. */
+    boolean saver() {
+        try { return ctx.getSystemService(android.os.PowerManager.class).isPowerSaveMode(); } catch (Throwable t) { return false; }
     }
 
     boolean dnd() {
