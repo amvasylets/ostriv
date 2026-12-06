@@ -152,7 +152,8 @@ A shell input keyevent 3; sleep 1
 A emu gsm call 0671234567 >/dev/null 2>&1; sleep 5
 if has 'show call:'; then ok "вхідний дзвінок в острові"; shot 11a_vkhidnyi
 else echo "ℹ️ емулятор не показав вхідний дзвінок — перевірити на телефоні" | tee -a out/results.txt; fi
-A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 3
+A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 4
+A shell input keyevent 3; sleep 6   # дочекатися, поки картка дзвінка згорнеться
 
 # дотик до батареї в рядку стані (без Shizuku відкриває налаштування економії заряду)
 BH=$(A logcat -d -s Ostriv:I | grep 'bar shown h=' | tail -1 | sed -E 's/.*h=([0-9]+).*/\1/')
