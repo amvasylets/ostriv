@@ -58,6 +58,15 @@ final class Prefs {
     static final String NOTIF_STYLE = "notif_style";
     /** Музика + синя цятка з числом сповіщень на обкладинці. */
     static final String MEDIA_BADGE = "media_badge";
+    // свій рядок стану: розмір (dp) і місце годинника, мережі, батареї
+    static final String SB_CLOCK_SIZE = "sb_clock_size";
+    static final String SB_CLOCK_X = "sb_clock_x";
+    static final String SB_CLOCK_Y = "sb_clock_y";
+    static final String SB_NET_SIZE = "sb_net_size";
+    static final String SB_NET_GAP = "sb_net_gap";
+    static final String SB_BAT_SIZE = "sb_bat_size";
+    static final String SB_BAT_X = "sb_bat_x";
+    static final String SB_BAT_Y = "sb_bat_y";
     // розмір і положення таблетки (dp)
     static final String SIZE_W = "size_w";
     static final String SIZE_TOP = "size_top";
@@ -135,7 +144,18 @@ final class Prefs {
     }
 
     static int i(Context c, String k) {
-        return get(c).getInt(k, SIZE_W.equals(k) ? DEF_W : 0);
+        return get(c).getInt(k, defInt(k));
+    }
+
+    static int defInt(String k) {
+        switch (k) {
+            case SIZE_W: return DEF_W;
+            case SB_CLOCK_SIZE: case SB_NET_SIZE: case SB_BAT_SIZE: return 20;
+            case SB_CLOCK_X: return 22;
+            case SB_BAT_X: return 20;
+            case SB_NET_GAP: return 9;
+            default: return 0;
+        }
     }
 
     static void put(Context c, String k, int v) {

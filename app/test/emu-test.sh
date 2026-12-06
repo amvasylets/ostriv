@@ -65,6 +65,11 @@ A shell am start -W -n $PKG/.SizeActivity >/dev/null 2>&1
 check "екран «Розмір і положення» з живим показом таблетки" "waitfor has 'show c_preview'"
 sleep 1; shot 01g_rozmir
 A shell input keyevent 4; sleep 1; A shell input keyevent 3; sleep 1
+# рядок стану: розмір і положення годинника, мережі й батареї
+A shell am start -W -n $PKG/.SizeActivity --es mode bar >/dev/null 2>&1; sleep 2
+check "екран «Рядок стану: розмір і положення» відкрився" "A shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q SizeActivity"
+shot 01h_ryadok_rozmir
+A shell input keyevent 4; sleep 1; A shell input keyevent 3; sleep 1
 
 A shell input keyevent 3; sleep 2
 A shell "cmd notification post -S bigtext -t 'Олена Коваль' test1 'Привіт! Завтра о 9:00 зустрічаємось біля входу. Захопи, будь ласка, документи й зарядку для ноутбука. Якщо запізнюєшся, напиши — я почекаю в кав’ярні поруч.'" >/dev/null
