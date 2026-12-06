@@ -48,7 +48,8 @@ final class Bar {
     private SignalView sig;
     private BatteryView bat;
     private WindowManager.LayoutParams lp;
-    private boolean added, fullscreen, dark, active;
+    private boolean added, fullscreen, dark, active, sawVisible;
+    private String lastIns = "";
     private int barH;
     private Rect island;
     boolean showIcons = true, showClock = true;
@@ -118,12 +119,16 @@ final class Bar {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets ins) {
                 boolean vis = ins.isVisible(WindowInsets.Type.statusBars());
                 int top = ins.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
+                String d = "bar insets vis=" + vis + " top=" + ins.getInsets(WindowInsets.Type.statusBars()).top + " ign=" + top;
+                if (!d.equals(lastIns)) { lastIns = d; Log.i(IslandService.TAG, d); }
+                // деякі вікна поверх застосунків узагалі не бачать рядка стану — тоді «на весь екран» не визначаємо
+                if (vis) sawVisible = true;
                 if (top > 0 && top != barH && added) {
                     barH = top;
                     lp.height = barH;
                     try { wm.updateViewLayout(root, lp); } catch (Throwable ignored) {}
                 }
-                setFullscreen(!vis);
+                setFullscreen(sawVisible && !vis);
                 return ins;
             }
         });

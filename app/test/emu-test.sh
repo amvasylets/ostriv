@@ -112,7 +112,7 @@ read PX PY PW PH <<< "$(A logcat -d -s Ostriv:I | grep 'show c_alert' | tail -1 
 A shell input swipe $((PX + PW * 3 / 4)) $((PY + PH / 2)) $((PX + PW * 3 / 4 - 420)) $((PY + PH / 2)) 200
 check "свайп уліво прибирає червону таблетку тривоги" "waitfor has 'swipe 1 on c_alert'"
 sleep 2
-check "…і вона більше не показується" "! A logcat -d -s Ostriv:I | grep ' show ' | tail -1 | grep -q c_alert"
+check "…і вона більше не показується" "! A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | grep -q c_alert"
 shot 07b_tryvoha_prybrano
 A shell "cmd notification post -t 'Повітряна тривога' alert3 'Київська область. Прямуйте до укриття'" >/dev/null
 waitfor has 'show c_alert' >/dev/null; sleep 2

@@ -83,7 +83,7 @@ final class IslandWindow {
     private boolean dragMode;
     private boolean added, focusable;
     private int kind = HIDDEN;
-    private String id = "", geoSig = "";
+    private String id = "", geoSig = "", lastIns = "";
     String anim = "iphone";
     /** Вигляд наступного показу: колір тла, обвідка (тривога), ширша таблетка (гучність). Скидається після показу. */
     int nextBg = Color.BLACK, nextStroke = 0, nextWidth = 0;
@@ -114,6 +114,14 @@ final class IslandWindow {
                 return super.dispatchTouchEvent(ev);
             }
         };
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets ins) {
+                String d = "island insets vis=" + ins.isVisible(android.view.WindowInsets.Type.statusBars())
+                        + " top=" + ins.getInsets(android.view.WindowInsets.Type.statusBars()).top;
+                if (!d.equals(lastIns)) { lastIns = d; Log.i(IslandService.TAG, d); }
+                return ins;
+            }
+        });
         card = new FrameLayout(c);
         root.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, baseFlags(false), PixelFormat.TRANSLUCENT);
@@ -224,6 +232,7 @@ final class IslandWindow {
         lp.height = 1;
         focusable = false;
         safeUpdate();
+        Log.i(IslandService.TAG, "hide");
         host.onBounds(HIDDEN, null);
     }
 
