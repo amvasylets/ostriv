@@ -321,7 +321,7 @@ public class MainActivity extends Activity {
 
     private boolean allReady() {
         return a11yOk() && listenerOk() && Environment.isExternalStorageManager() && callsOk() && Tweaks.canWriteSecure(this)
-                && checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED && Bar.canDraw(this);
+                && checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void runSetup() {

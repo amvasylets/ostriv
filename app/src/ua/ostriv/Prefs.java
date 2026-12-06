@@ -115,7 +115,7 @@ final class Prefs {
 
     static boolean defBool(String k) {
         // значки сповіщень і годинник за замовчуванням НЕ ховаємо: інакше легко пропустити повідомлення
-        if (HIDE_NOTIF_ICONS.equals(k) || HIDE_CLOCK.equals(k) || MEDIA_BADGE.equals(k)) return false;
+        if (HIDE_NOTIF_ICONS.equals(k) || HIDE_CLOCK.equals(k)) return false;
         return true;
     }
 

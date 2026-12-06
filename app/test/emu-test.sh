@@ -32,7 +32,6 @@ A shell pm grant $PKG android.permission.ANSWER_PHONE_CALLS
 A shell appops set $PKG ACCESS_RESTRICTED_SETTINGS allow
 A shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
 A shell pm grant $PKG android.permission.READ_PHONE_STATE
-A shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 A shell cmd notification allow_listener $PKG/$PKG.NotifListener
 A shell settings put secure enabled_accessibility_services $PKG/$PKG.IslandService
 A shell settings put secure accessibility_enabled 1
@@ -45,6 +44,12 @@ A shell cmd statusbar send-disable-flag clock notification-icons system-icons
 A shell am start -n $PKG/.MainActivity --es demo bar >/dev/null 2>&1
 check "свій рядок стану: більший годинник, мережа, батарея" "waitfor has 'bar active true'"
 A shell input keyevent 3; sleep 3; shot 01d_ryadok_stanu
+# відкрили шторку — свій рядок стану ховається (годинники не накладаються)
+A shell cmd statusbar expand-notifications; sleep 2
+check "шторка відкрита — свій рядок стану сховано" "waitfor has 'shade true'"
+shot 01d2_shtorka
+A shell cmd statusbar collapse; sleep 2
+check "шторку закрили — свій рядок стану знову видно" "waitfor has 'shade false'"
 # дотик без сповіщень — панель усіх значків
 A shell am start -n $PKG/.MainActivity --es demo panel >/dev/null 2>&1
 check "панель усіх значків (дотик, коли сповіщень немає)" "waitfor has 'show panel:'"

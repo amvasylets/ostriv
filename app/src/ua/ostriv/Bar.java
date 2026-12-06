@@ -36,6 +36,9 @@ import java.util.Set;
 final class Bar {
     interface Host { void onFullscreen(boolean fs); }
 
+    /** Розмір годинника; число в батареї й «4G» — такого самого. */
+    static final float TEXT_SP = 17;
+
     private final Context ctx;
     private final WindowManager wm;
     private final Status st;
@@ -48,7 +51,7 @@ final class Bar {
     private SignalView sig;
     private BatteryView bat;
     private WindowManager.LayoutParams lp;
-    private boolean added, fullscreen, dark, active;
+    private boolean added, hidden, dark, active;
     private int barH;
     private Rect island;
     boolean showIcons = true, showClock = true;
@@ -60,13 +63,10 @@ final class Bar {
         this.host = host;
     }
 
-    static boolean canDraw(Context c) {
-        try { return Settings.canDrawOverlays(c); } catch (Throwable t) { return false; }
-    }
 
     boolean added() { return added; }
 
-    boolean visible() { return added && active && !fullscreen; }
+    boolean visible() { return added && active && !hidden; }
 
     /** Показувати свої годинник і значки (інакше вікно лише стежить, чи застосунок на весь екран). */
     void setActive(boolean a) {
@@ -82,7 +82,6 @@ final class Bar {
     /** Показати (якщо є дозвіл «поверх інших застосунків»). */
     boolean show() {
         if (added) return true;
-        if (!canDraw(ctx)) return false;
         build();
         try {
             wm.addView(root, lp);
@@ -130,7 +129,7 @@ final class Bar {
         clock = new TextClock(ctx);
         clock.setFormat12Hour("h:mm");
         clock.setFormat24Hour("H:mm");
-        clock.setTextSize(17);
+        clock.setTextSize(TEXT_SP);
         clock.setIncludeFontPadding(false);
         clock.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         left.addView(clock, Ui.wrap());
@@ -146,17 +145,19 @@ final class Bar {
         right = Ui.row(ctx);
         wifi = new ImageView(ctx);
         wifi.setImageResource(R.drawable.ic_wifi);
-        right.addView(wifi, new LinearLayout.LayoutParams(dp(19), dp(19)));
-        net = Ui.text(ctx, "", 14, Color.WHITE, true);
+        right.addView(wifi, new LinearLayout.LayoutParams(dp(21), dp(21)));
+        // праворуч усе того самого розміру, що й годинник
+        net = Ui.text(ctx, "", TEXT_SP, Color.WHITE, true);
         net.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
         right.addView(net, Ui.wrap());
         sig = new SignalView(ctx);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(17), dp(14));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(19), dp(16));
         sl.leftMargin = dp(5);
         right.addView(sig, sl);
         // батарея з відсотками всередині
         bat = new BatteryView(ctx);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(33), dp(16));
+        bat.setTextPx(clock.getTextSize());
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(40), dp(20));
         bl.leftMargin = dp(9);
         right.addView(bat, bl);
         FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
@@ -166,7 +167,8 @@ final class Bar {
         left.setVisibility(active ? View.VISIBLE : View.GONE);
         right.setVisibility(active ? View.VISIBLE : View.GONE);
 
-        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        // вікно спецможливостей: без дозволу «поверх інших застосунків» і без системного сповіщення про це
+        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                         | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
@@ -182,13 +184,11 @@ final class Bar {
         applyColor();
     }
 
-    /** Застосунок на весь екран (рядок стану сховано) — свій теж ховаємо. Визначає острів за списком вікон. */
-    void setFullscreen(boolean fs) {
-        fullscreen = fs;
-        if (root != null) root.setVisibility(fs ? View.INVISIBLE : View.VISIBLE);
+    /** Сховати (шторка, екран блокування, застосунок на весь екран). Визначає острів за списком вікон. */
+    void setHidden(boolean hd) {
+        hidden = hd;
+        if (root != null) root.setVisibility(hd ? View.INVISIBLE : View.VISIBLE);
     }
-
-    boolean fullscreen() { return fullscreen; }
 
     /** Темний текст на світлому тлі (визначає острів за знімком верхньої смуги екрана). */
     void setDark(boolean d) {
@@ -324,6 +324,7 @@ final class Bar {
         private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int level = -1, color = Color.WHITE;
         private boolean charging;
+        private float textPx;
 
         BatteryView(Context c) {
             super(c);
@@ -339,6 +340,9 @@ final class Bar {
         }
 
         void setColor(int c) { color = c; invalidate(); }
+
+        /** Розмір числа (як у годинника); якщо не вміщається — трохи менше. */
+        void setTextPx(float px) { textPx = px; invalidate(); }
 
         @Override protected void onDraw(Canvas cv) {
             float w = getWidth(), h = getHeight(), s = Math.max(1.5f, h / 11f);
@@ -363,7 +367,13 @@ final class Bar {
             // число
             if (level >= 0) {
                 String t = String.valueOf(level);
-                tp.setTextSize(h * (t.length() >= 3 ? 0.58f : 0.66f));
+                float in2 = bodyW - 2 * in - 2;
+                float size = textPx > 0 ? textPx : h * 0.66f;
+                tp.setTextSize(size);
+                while (size > 6 && (tp.measureText(t) > in2 || -tp.ascent() * 0.78f > h - 2 * in)) {
+                    size -= 0.5f;
+                    tp.setTextSize(size);
+                }
                 float ty = h / 2f - (tp.descent() + tp.ascent()) / 2f;
                 float tx = bodyW / 2f;
                 cv.save();

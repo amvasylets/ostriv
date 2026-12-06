@@ -219,7 +219,6 @@ public class IslandService extends AccessibilityService
         String p = getPackageName();
         if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             cmd.append("pm grant ").append(p).append(" android.permission.READ_PHONE_STATE; ");
-        if (!Bar.canDraw(this)) cmd.append("appops set ").append(p).append(" SYSTEM_ALERT_WINDOW allow; ");
         if (!getPackageManager().canRequestPackageInstalls()) cmd.append("appops set ").append(p).append(" REQUEST_INSTALL_PACKAGES allow; ");
         grantsTried = true;
         if (cmd.length() == 0) return;
@@ -295,8 +294,8 @@ public class IslandService extends AccessibilityService
             }
         }
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) scheduleSample(450);
-        h.removeCallbacks(fsR);
-        h.postDelayed(fsR, 150);
+        // шторку відкрили — свій рядок стану одразу ховаємо (інакше годинники накладаються)
+        checkFullscreen();
     }
 
     private final Runnable fsR = new Runnable() { @Override public void run() { checkFullscreen(); } };
@@ -323,6 +322,11 @@ public class IslandService extends AccessibilityService
             return;
         }
         if (sb) sawStatusBar = true;
+        if (big != shadeOpen) {
+            shadeOpen = big;
+            Log.i(TAG, "shade " + big);
+            updateBarVisibility();
+        }
         long now = SystemClock.uptimeMillis();
         boolean candidate = sawStatusBar && !sb && !big && screenOn && !locked;
         if (!candidate) {
@@ -338,12 +342,18 @@ public class IslandService extends AccessibilityService
     }
 
     private long fsSince;
+    private boolean shadeOpen;
+
+    /** Свій рядок стану не показуємо поверх шторки, екрана блокування і в повноекранних застосунках. */
+    private void updateBarVisibility() {
+        if (bar != null) bar.setHidden(fullscreen || shadeOpen || locked);
+    }
 
     private void setFullscreen(boolean fs) {
         if (fs == fullscreen) return;
         fullscreen = fs;
         Log.i(TAG, "fullscreen " + fs);
-        if (bar != null) bar.setFullscreen(fs);
+        updateBarVisibility();
         render();
     }
 
@@ -379,11 +389,16 @@ public class IslandService extends AccessibilityService
         boolean on = Prefs.b(this, Prefs.ENABLED);
         String shade = Prefs.s(this, Prefs.SHADE_BLOCK);
         boolean block = on && ("always".equals(shade) || ("lock".equals(shade) && locked));
-        // вікно рядка стану потрібне й для того, щоб знати, коли застосунок на весь екран
-        if (on && screenOn) bar.show(); else bar.hide();
-        boolean custom = on && bar.added() && Prefs.b(this, Prefs.SB_CUSTOM) && (Shell.granted() || Tweaks.hidingSystem() || forceBar);
+        boolean want = on && screenOn && Prefs.b(this, Prefs.SB_CUSTOM) && (Shell.granted() || Tweaks.hidingSystem() || forceBar);
+        if (want) {
+            boolean was = bar.added();
+            bar.show();
+            if (!was && bar.added()) win.raise();
+        } else bar.hide();
+        boolean custom = want && bar.added();
         bar.setActive(custom);
         customBar = custom;
+        updateBarVisibility();
         if (custom) {
             bar.showIcons = false;                      // значки сповіщень — в острові, біля годинника їх немає
             bar.showClock = !Prefs.b(this, Prefs.HIDE_CLOCK);
