@@ -125,13 +125,18 @@ final class Bar {
             }
         });
 
+        // висота батарейки; годинник і значок мережі — такої самої висоти (цифри годинника = висота батарейки)
+        int batH = dp(20), batW = dp(40);
+        android.graphics.Typeface medium = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
+        android.graphics.Typeface bold = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD);
+
         left = Ui.row(ctx);
         clock = new TextClock(ctx);
         clock.setFormat12Hour("h:mm");
         clock.setFormat24Hour("H:mm");
-        clock.setTextSize(TEXT_SP);
+        clock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, sizeForHeight(medium, "0123456789", batH));
         clock.setIncludeFontPadding(false);
-        clock.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        clock.setTypeface(medium);
         left.addView(clock, Ui.wrap());
         icons = Ui.row(ctx);
         LinearLayout.LayoutParams il = Ui.wrap();
@@ -145,19 +150,22 @@ final class Bar {
         right = Ui.row(ctx);
         wifi = new ImageView(ctx);
         wifi.setImageResource(R.drawable.ic_wifi);
-        right.addView(wifi, new LinearLayout.LayoutParams(dp(21), dp(21)));
-        // праворуч усе того самого розміру, що й годинник
-        net = Ui.text(ctx, "", TEXT_SP, Color.WHITE, true);
-        net.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        // сам значок Wi-Fi займає ~64% висоти малюнка — тому малюнок більший, щоб значок був заввишки з батарейку
+        int wifiBox = Math.round(batH / 0.64f);
+        right.addView(wifi, new LinearLayout.LayoutParams(wifiBox, wifiBox));
+        net = Ui.text(ctx, "", 14, Color.WHITE, true);
+        net.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, sizeForHeight(bold, "4G", batH));
+        net.setTypeface(bold);
         right.addView(net, Ui.wrap());
         sig = new SignalView(ctx);
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(19), dp(16));
-        sl.leftMargin = dp(5);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(Math.round(batH * 1.15f), batH);
+        sl.leftMargin = dp(6);
         right.addView(sig, sl);
         // батарея з відсотками всередині
         bat = new BatteryView(ctx);
-        bat.setTextPx(clock.getTextSize());
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(40), dp(20));
+        // батарейка й число в ній — як були
+        bat.setTextPx(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, TEXT_SP, ctx.getResources().getDisplayMetrics()));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(batW, batH);
         bl.leftMargin = dp(9);
         right.addView(bat, bl);
         FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
@@ -182,6 +190,16 @@ final class Bar {
         lp.setFitInsetsTypes(0);
         lp.setTitle("OstrivBar");
         applyColor();
+    }
+
+    /** Розмір шрифту, за якого текст (цифри) заввишки рівно h пікселів. */
+    private static float sizeForHeight(android.graphics.Typeface tf, String sample, int h) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(tf);
+        p.setTextSize(100);
+        Rect r = new Rect();
+        p.getTextBounds(sample, 0, sample.length(), r);
+        return r.height() > 0 ? h * 100f / r.height() : h * 1.4f;
     }
 
     /** Сховати (шторка, екран блокування, застосунок на весь екран). Визначає острів за списком вікон. */

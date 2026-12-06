@@ -143,6 +143,14 @@ sleep 1; shot 04_horyzontalno
 A shell settings put system user_rotation 0; sleep 2
 A shell input keyevent 3; sleep 1
 
+# вихідний дзвінок: поки абонент не взяв слухавку — «Виклик…», без лічильника
+A shell am start -a android.intent.action.CALL -d tel:5551234 >/dev/null 2>&1; sleep 3
+if has 'show c_call:'; then
+  shot 11_dzvinok
+  echo "ℹ️ дзвінок в острові: $(A logcat -d -s Ostriv:I | grep 'show c_call:' | sed -E 's/.*show c_call:[^:]*:([a-z]+):.*/\1/' | tr '\n' ' ' | sed 's/false/набір/g; s/true/розмова/g')" | tee -a out/results.txt
+else echo "ℹ️ емулятор не зробив дзвінок — перевірити на телефоні" | tee -a out/results.txt; fi
+A shell input keyevent KEYCODE_ENDCALL; sleep 2; A shell input keyevent 3; sleep 1
+
 # прибрати всі пробні сповіщення (як «Очистити все» у шторці) — тоді острів вільний
 A shell service call notification 1 s16 com.android.shell i32 0 >/dev/null 2>&1; sleep 2
 # будильник стоїть — маленька таблетка ⏰ біля камери (якщо на емуляторі є «Годинник»)

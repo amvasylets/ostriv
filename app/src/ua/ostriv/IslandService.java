@@ -485,7 +485,14 @@ public class IslandService extends AccessibilityService
 
     // ---- значки сповіщень в острові: стільки, скільки їх у шторці ----
 
-    private final List<Drawable> shadeIcons = new ArrayList<>();
+    /** Хто пише: фото людини або чату (як у сповіщенні), інакше значок застосунку; найновіші — першими. */
+    private static final class Face {
+        final Drawable d;
+        final CharSequence name;
+        Face(Drawable d, CharSequence name) { this.d = d; this.name = name; }
+    }
+
+    private final List<Face> shadeFaces = new ArrayList<>();
     private int shadeCount;
     private String shadeSig = "";
 
@@ -504,6 +511,7 @@ public class IslandService extends AccessibilityService
         });
         java.util.Set<String> ex = Prefs.excluded(this);
         LinkedHashMap<String, StatusBarNotification> byPkg = new LinkedHashMap<>();
+        List<StatusBarNotification> shown = new ArrayList<>();
         int count = 0;
         StringBuilder sig = new StringBuilder();
         for (StatusBarNotification sbn : l) {
@@ -516,22 +524,30 @@ public class IslandService extends AccessibilityService
             if (sbn.isOngoing() && (Item.isNav(p) || (e != null && e.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)))) continue;
             if (Notification.CATEGORY_ALARM.equals(n.category) && n.fullScreenIntent != null) continue;
             if (!byPkg.containsKey(p)) byPkg.put(p, sbn);
-            if ((n.flags & Notification.FLAG_GROUP_SUMMARY) == 0) count++;
-            sig.append(sbn.getKey()).append(';');
+            if ((n.flags & Notification.FLAG_GROUP_SUMMARY) == 0) {
+                count++;
+                shown.add(sbn);
+            }
+            sig.append(sbn.getKey()).append('@').append(sbn.getPostTime()).append(';');
         }
         count = Math.max(count, byPkg.size());
         String ns = sig.toString();
         if (ns.equals(shadeSig)) return;
         shadeSig = ns;
         shadeCount = count;
-        shadeIcons.clear();
-        for (StatusBarNotification sbn : byPkg.values()) {
-            Drawable d = null;
-            try { d = sbn.getNotification().getSmallIcon().loadDrawable(this); } catch (Throwable ignored) {}
-            if (d == null) d = getDrawable(R.drawable.ic_bell);
-            d = d.mutate();
-            d.setTint(Ui.WHITE);
-            shadeIcons.add(d);
+        shadeFaces.clear();
+        java.util.Set<String> pkgIcon = new java.util.HashSet<>();
+        if (shown.isEmpty()) shown.addAll(byPkg.values());
+        for (StatusBarNotification sbn : shown) {
+            if (shadeFaces.size() >= 3) break;
+            Item it = pending.get(sbn.getKey());
+            if (it == null) it = Item.from(this, sbn, false);
+            if (it != null && it.avatar != null) {           // фото того, хто пише (або чату)
+                shadeFaces.add(new Face(it.avatar, it.title));
+            } else if (pkgIcon.add(sbn.getPackageName())) {  // без фото — значок застосунку, один на застосунок
+                Drawable d = it != null && it.appIcon != null ? it.appIcon : Item.appIcon(this, sbn.getPackageName());
+                shadeFaces.add(new Face(d, it != null ? it.title : null));
+            }
         }
         // у списку для розгортання лишаються лише ті, що ще є в шторці
         render();
@@ -1577,14 +1593,14 @@ public class IslandService extends AccessibilityService
     /** Значки сповіщень біля камери (поки вони є в шторці). А — значки ліворуч, число праворуч; Б — значки обабіч камери. */
     private void compactNotif(IslandWindow.Geo g) {
         Item last = lastPending();
-        List<Drawable> icons = new ArrayList<>(shadeIcons);
+        List<Face> icons = new ArrayList<>(shadeFaces);
         int n = Math.max(shadeCount, pending.size());
-        if (icons.isEmpty() && last != null) icons.add(last.appIcon != null ? last.appIcon : getDrawable(R.drawable.ic_bell));
+        if (icons.isEmpty() && last != null) icons.add(new Face(last.avatar != null ? last.avatar : last.appIcon, last.title));
         boolean b2 = "b".equals(Prefs.s(this, Prefs.NOTIF_STYLE));
         String id = "c_notif:" + (b2 ? "b:" : "a:") + n + ":" + shadeSig + (last != null ? last.key : "");
         compactKind = "c_notif";
         if (win.current(id, g)) return;
-        int sz = Ui.dp(this, 16);
+        int sz = Ui.dp(this, 24);
         LinearLayout a = Ui.row(this), b = Ui.row(this);
         int leftN = b2 ? Math.min(2, icons.size()) : Math.min(3, icons.size());
         for (int i = 0; i < leftN; i++) addIcon(a, icons.get(i), sz);
@@ -1610,21 +1626,36 @@ public class IslandService extends AccessibilityService
         win.compact(id, g, a, b.getChildCount() > 0 ? b : null);
     }
 
-    private void addIcon(LinearLayout row, Drawable d, int sz) {
-        ImageView iv = new ImageView(this);
-        iv.setImageDrawable(d);
-        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(sz, sz);
-        if (row.getChildCount() > 0) p.leftMargin = Ui.dp(this, 6);
-        row.addView(iv, p);
+    /** Кругле фото з чорною облямівкою; кожне наступне трохи заходить під попереднє (як стос). */
+    private void addIcon(LinearLayout row, Face f, int sz) {
+        int ring = Ui.dp(this, 2);
+        FrameLayout box = new FrameLayout(this);
+        box.setBackground(Ui.round(0xFF000000, (sz + 2 * ring) / 2f));
+        View av = avatar(f.d, f.name, sz);
+        box.addView(av, new FrameLayout.LayoutParams(sz, sz, Gravity.CENTER));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(sz + 2 * ring, sz + 2 * ring);
+        int i = row.getChildCount();
+        if (i > 0) p.leftMargin = -Ui.dp(this, 9);
+        box.setTranslationZ(-i);                       // найновіше — зверху
+        row.addView(box, p);
     }
 
     private void compactCall(IslandWindow.Geo g) {
-        String id = "c_call:" + callOn.key;
+        String id = "c_call:" + callOn.key + ":" + callOn.chrono + ":" + callOn.when + ":" + callOn.text;
         compactKind = "c_call";
         if (win.current(id, g)) return;
-        win.compact(id, g, Ui.image(this, Ui.icon(this, R.drawable.ic_phone, Ui.GREEN), Ui.dp(this, 18)),
-                chrono(callOn.when > 0 ? callOn.when : callOn.postTime, false, Ui.GREEN));
+        View right;
+        if (callOn.chrono) {
+            // співрозмовник узяв слухавку — рахуємо час розмови
+            right = chrono(callOn.when > 0 ? callOn.when : callOn.postTime, false, Ui.GREEN);
+        } else {
+            // ще набираємо — лічильника немає, лише «Виклик…»
+            CharSequence st0 = Item.empty(callOn.text) ? "Виклик…" : callOn.text;   // текст дзвонилки: «Набір…», «Дзвінок…»
+            TextView t = Ui.oneLine(this, st0, 13, 0xFFA1E8B3, true);
+            t.setMaxWidth(Ui.dp(this, 90));
+            right = t;
+        }
+        win.compact(id, g, Ui.image(this, Ui.icon(this, R.drawable.ic_phone, Ui.GREEN), Ui.dp(this, 18)), right);
     }
 
     private void compactTimer(IslandWindow.Geo g) {
@@ -1931,7 +1962,7 @@ public class IslandService extends AccessibilityService
     /** Раз на добу (коли вмикається екран) — чи є нова версія. */
     private void autoUpdateCheck() {
         if (!started || !Prefs.b(this, Prefs.UPD_AUTO)) return;
-        if (System.currentTimeMillis() - Prefs.l(this, Prefs.UPD_CHECKED) < 20 * 3600000L) return;
+        if (System.currentTimeMillis() - Prefs.l(this, Prefs.UPD_CHECKED) < 3 * 3600000L) return;   // не частіше, ніж раз на 3 години
         Updater.check(this, new Updater.Result() {
             @Override public void done(boolean newer, String ver, String notes, String err) {
                 if (!newer || !started) return;
