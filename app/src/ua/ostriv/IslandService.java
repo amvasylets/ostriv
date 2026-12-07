@@ -2566,25 +2566,62 @@ public class IslandService extends AccessibilityService
     @Override protected boolean onKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         if (k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
-        if (e.getAction() == KeyEvent.ACTION_DOWN) Log.i(TAG, "key " + k);
-        if (!started || !screenOn || callIn != null || !Prefs.b(this, Prefs.ENABLED) || !Prefs.b(this, Prefs.VOLUME)) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) Log.i(TAG, "key " + k);
+        if (!started || !screenOn || callIn != null || !Prefs.b(this, Prefs.ENABLED) || !Prefs.b(this, Prefs.VOLUME)) {
+            stopVolRepeat();
+            return false;
+        }
         try {
             AudioManager am = getSystemService(AudioManager.class);
-            if (am.getMode() != AudioManager.MODE_NORMAL) return false;
+            if (am.getMode() != AudioManager.MODE_NORMAL) { stopVolRepeat(); return false; }
             if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                        k == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
-                int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                int v = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-                volPct = max > 0 ? Math.round(v * 100f / max) : 0;
-                volUntil = SystemClock.uptimeMillis() + 1800;
-                render();
-                tick();
+                if (e.getRepeatCount() > 0) return true;     // повтори рахує сам острів (нижче), щоб не було подвійних кроків
+                stopVolRepeat();
+                volKey = k;
+                volStep(k);
+                // тримаєш кнопку — гучність сама змінюється далі, поки не відпустиш
+                volHeldSince = SystemClock.uptimeMillis();
+                h.postDelayed(volRepeatR, 380);
+            } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                stopVolRepeat();
             }
             return true;
         } catch (Throwable t) {
+            stopVolRepeat();
             return false;
         }
+    }
+
+    private int volKey;
+    private long volHeldSince;
+
+    private final Runnable volRepeatR = new Runnable() {
+        @Override public void run() {
+            // запобіжник: якщо система не передала «відпустив» — зупинитися за 15 секунд
+            if (volKey == 0 || SystemClock.uptimeMillis() - volHeldSince > 15000) { volKey = 0; return; }
+            if (volStep(volKey)) h.postDelayed(this, 90);
+            else volKey = 0;                            // уже 0% або 100%
+        }
+    };
+
+    private void stopVolRepeat() {
+        volKey = 0;
+        h.removeCallbacks(volRepeatR);
+    }
+
+    /** Один крок гучності; false — далі нікуди (мінімум або максимум). */
+    private boolean volStep(int k) {
+        AudioManager am = getSystemService(AudioManager.class);
+        int before = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                k == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        int v = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        volPct = max > 0 ? Math.round(v * 100f / max) : 0;
+        volUntil = SystemClock.uptimeMillis() + 1800;
+        render();
+        tick();
+        return v != before;
     }
 
     private void compactVolume(IslandWindow.Geo g) {
