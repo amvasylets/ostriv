@@ -152,6 +152,9 @@ A shell input keyevent 3; sleep 1
 A emu gsm call 0671234567 >/dev/null 2>&1; sleep 5
 if has 'show call:'; then ok "вхідний дзвінок в острові"; shot 11a_vkhidnyi
 else echo "ℹ️ емулятор не показав вхідний дзвінок — перевірити на телефоні" | tee -a out/results.txt; fi
+# прийняти й покласти слухавку (тоді не буде «пропущеного дзвінка» в шторці)
+A emu gsm accept 0671234567 >/dev/null 2>&1; sleep 3
+if has 'show c_call:.*:true:'; then ok "після відповіді в острові йде лічильник розмови"; fi
 A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 4
 A shell input keyevent 3; sleep 6   # дочекатися, поки картка дзвінка згорнеться
 
