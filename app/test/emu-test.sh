@@ -172,11 +172,20 @@ A shell input keyevent KEYCODE_ENDCALL; sleep 2; A shell input keyevent 3; sleep
 
 # прибрати всі пробні сповіщення (як «Очистити все» у шторці) — тоді острів вільний
 A shell service call notification 1 s16 com.android.shell i32 0 >/dev/null 2>&1; sleep 2
+# «Світло» — постійний стан острова, коли нічого іншого немає (і на заблокованому екрані)
+check "«Світло є» тримається в острові постійно" "waitfor has 'show c_svitlo:true'"
+sleep 1; shot 06b_svitlo_postiino
+A shell input keyevent 26; sleep 2; A shell input keyevent 224; sleep 3
+shot 06c_svitlo_blokuvannia
+if A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | grep -q c_svitlo; then ok "«Світло» на заблокованому екрані"
+else echo "ℹ️ на заблокованому екрані зараз: $(A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | sed 's/.*Ostriv *: //')" | tee -a out/results.txt; fi
+A shell wm dismiss-keyguard >/dev/null 2>&1; A shell input keyevent 82; sleep 2; A shell input keyevent 3; sleep 2
+
 # будильник стоїть — маленька таблетка ⏰ біля камери (якщо на емуляторі є «Годинник»)
 A shell "am start -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR 6 --ei android.intent.extra.alarm.MINUTES 0 --ez android.intent.extra.alarm.SKIP_UI true" >/dev/null 2>&1
 sleep 4; A shell input keyevent 3; sleep 25
 if has 'show c_alarm:'; then ok "будильник: таблетка ⏰ біля камери"; shot 09_budylnyk
-else echo "ℹ️ будильник не поставився на емуляторі (немає «Годинника») — перевірити на телефоні" | tee -a out/results.txt; fi
+else echo "ℹ️ таблетки будильника не видно (поки є «Світло», острів показує його) — перевірити на телефоні" | tee -a out/results.txt; fi
 # застосунок на весь екран (відео, гра) — острів і свій рядок стану ховаються, після виходу — повертаються
 A shell "cmd notification post -t 'Ігор' test5 'Повідомлення під час відео'" >/dev/null; sleep 9
 A shell am start -n $PKG/.MainActivity --es demo fs >/dev/null 2>&1

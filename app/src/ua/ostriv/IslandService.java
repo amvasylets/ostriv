@@ -754,10 +754,36 @@ public class IslandService extends AccessibilityService
         @Override public void onActiveSessionsChanged(List<MediaController> list) { pickMedia(list); }
     };
 
+    /** Пауза між піснями — не перемикатися одразу на «Світло». */
+    private static final long MEDIA_GRACE_MS = 4000;
+    private long mediaStoppedAt;
+    private boolean mediaWasPlaying;
+    private final Runnable renderLaterR = new Runnable() { @Override public void run() { render(); } };
+
+    /** Музика грає (або щойно, кілька секунд тому, ще грала). */
+    private boolean mediaPlayingNow() {
+        return media != null && (playing(media) || SystemClock.elapsedRealtime() - mediaStoppedAt < MEDIA_GRACE_MS);
+    }
+
+    /** «Світло» — постійний стан острова (якщо вже був пуш і ввімкнено «Світло»). */
+    private boolean svitloShown() {
+        return Prefs.b(this, Prefs.SVITLO) && !Prefs.s(this, Prefs.SVITLO_STATE).isEmpty();
+    }
+
     private final MediaController.Callback mediaCb = new MediaController.Callback() {
         @Override public void onPlaybackStateChanged(PlaybackState state) {
-            if (media != null && playing(media)) mediaPlayingAt = SystemClock.elapsedRealtime();
-            else refreshSessions();
+            boolean p = media != null && playing(media);
+            if (p) mediaPlayingAt = SystemClock.elapsedRealtime();
+            else {
+                if (mediaWasPlaying) {
+                    // музика перестала грати — за кілька секунд острів повернеться до «Світла»
+                    mediaStoppedAt = SystemClock.elapsedRealtime();
+                    h.removeCallbacks(renderLaterR);
+                    h.postDelayed(renderLaterR, MEDIA_GRACE_MS + 200);
+                }
+                refreshSessions();
+            }
+            mediaWasPlaying = p;
             render();
         }
         @Override public void onMetadataChanged(MediaMetadata m) { render(); }
@@ -915,7 +941,9 @@ public class IslandService extends AccessibilityService
         if (panelUntil > now && !locked) { showPanel(g); return; }
         if (timerExpanded && timer != null && !locked) { showTimer(g); return; }
         boolean mediaOk = mediaVisible();
-        if (mediaOk && (mediaExpanded || (locked && !lockMediaCollapsed))) { showMedia(g); return; }
+        boolean svitlo = svitloShown();
+        // на заблокованому екрані плеєр — поки грає музика; на паузі — знову «Світло»
+        if (mediaOk && (mediaExpanded || (locked && !lockMediaCollapsed && (mediaPlayingNow() || !svitlo)))) { showMedia(g); return; }
         mediaExpanded = false;
         if (nav != null && navExpanded && now < navExpandedUntil && !locked) { showNav(g); return; }
 
@@ -928,8 +956,10 @@ public class IslandService extends AccessibilityService
         if (nav != null && Prefs.b(this, Prefs.NAV)) { compactNav(g); return; }
         if (timer != null) { compactTimer(g); return; }
         boolean notifPill = !locked && Prefs.b(this, Prefs.NOTIF_SHOW) && (shadeCount > 0 || !pending.isEmpty());
-        if (mediaOk && playing(media)) { compactMedia(g); return; }
+        if (mediaOk && mediaPlayingNow()) { compactMedia(g); return; }
         if (notifPill) { compactNotif(g); return; }
+        // звичайний стан острова — «Світло є» / «Немає світла» (і на заблокованому екрані)
+        if (svitlo) { compactSvitlo(g); return; }
         if (mediaOk) { compactMedia(g); return; }
         if (Prefs.b(this, Prefs.ALARM) && st != null && st.nextAlarm() > 0) { compactAlarm(g); return; }
         compactKind = "idle";
@@ -2479,6 +2509,17 @@ public class IslandService extends AccessibilityService
         h.postDelayed(new Runnable() { @Override public void run() { extrasReady = true; } }, 3000);
     }
 
+    /** Новий стан «Світла» з пушу: запам'ятати (острів показує його постійно) і коротко підсвітити. */
+    private void svitloState(String s) {
+        if (!s.equals(Prefs.s(this, Prefs.SVITLO_STATE))) {
+            Prefs.put(this, Prefs.SVITLO_STATE, s);
+            Prefs.put(this, Prefs.SVITLO_SINCE, System.currentTimeMillis());
+        }
+        Log.i(TAG, "svitlo " + s);
+        if ("off".equals(s)) flash("svitlo", R.drawable.ic_bulb_off, 0xFF8E8E93, "Немає світла", 0xFFC7C7CC, 30000);
+        else flash("svitlo", R.drawable.ic_bulb, Ui.YELLOW, "Світло є", Ui.GREEN, 30000);
+    }
+
     /** Короткий показ у таблетці (світло, навушники, режим звуку, VPN, відбій). */
     private void flash(String kind, int icon, int iconColor, String text, int textColor, long ms) {
         tKind = kind;
@@ -2511,9 +2552,9 @@ public class IslandService extends AccessibilityService
         }
         if (Prefs.b(this, Prefs.SVITLO)) {
             if (low.contains("світло зникло") || low.contains("немає світла") || low.contains("світла немає"))
-                flash("svitlo", R.drawable.ic_bulb_off, 0xFF8E8E93, "Немає світла", 0xFFC7C7CC, 30000);
+                svitloState("off");
             else if (low.contains("світло з'явил") || low.contains("світло є"))
-                flash("svitlo", R.drawable.ic_bulb, Ui.YELLOW, "Світло є", Ui.GREEN, 30000);
+                svitloState("on");
         }
     }
 
@@ -2665,6 +2706,16 @@ public class IslandService extends AccessibilityService
         win.nextStroke = Ui.RED;
         win.compact("c_alert", g, Ui.image(this, Ui.icon(this, R.drawable.ic_alert, Ui.RED), Ui.dp(this, 20)),
                 Ui.oneLine(this, "Тривога", 14, 0xFFFF6961, true));
+    }
+
+    private void compactSvitlo(IslandWindow.Geo g) {
+        boolean on = "on".equals(Prefs.s(this, Prefs.SVITLO_STATE));
+        String id = "c_svitlo:" + on;
+        compactKind = "c_svitlo";
+        if (win.current(id, g)) return;
+        // так само, як коротка таблетка після пушу, лише постійно
+        win.compact(id, g, Ui.image(this, Ui.icon(this, on ? R.drawable.ic_bulb : R.drawable.ic_bulb_off, on ? Ui.YELLOW : 0xFF8E8E93), Ui.dp(this, 19)),
+                Ui.oneLine(this, on ? "Світло є" : "Немає світла", 13, on ? Ui.GREEN : 0xFFC7C7CC, true));
     }
 
     private void compactFlash(IslandWindow.Geo g) {
