@@ -299,6 +299,19 @@ public class IslandService extends AccessibilityService
     }
 
     private final Runnable fsR = new Runnable() { @Override public void run() { checkFullscreen(); } };
+
+    private final Runnable lockCheckR = new Runnable() {
+        @Override public void run() {
+            if (km == null || !screenOn) return;
+            boolean l = km.isKeyguardLocked();
+            if (l != locked) {
+                locked = l;
+                if (!l) lockMediaCollapsed = false;
+                applyTweaks();
+                render();
+            }
+        }
+    };
     private boolean sawStatusBar;
 
     /**
@@ -346,7 +359,10 @@ public class IslandService extends AccessibilityService
 
     /** Свій рядок стану не показуємо поверх шторки, екрана блокування і в повноекранних застосунках. */
     private void updateBarVisibility() {
-        if (bar != null) bar.setHidden(fullscreen || shadeOpen || locked);
+        if (bar == null) return;
+        boolean hd = fullscreen || shadeOpen || locked;
+        if (locked && bar.added() && !bar.hiddenNow()) Log.i(TAG, "bar hidden on lock");
+        bar.setHidden(hd);
     }
 
     private void setFullscreen(boolean fs) {
@@ -434,6 +450,8 @@ public class IslandService extends AccessibilityService
                     locked = km != null && km.isKeyguardLocked();
                     applyTweaks();
                     autoUpdateCheck();
+                    // екран блокування іноді з'являється на мить пізніше — перевірити ще раз
+                    for (long d : new long[]{300, 1000, 2500}) h.postDelayed(lockCheckR, d);
                     break;
                 case Intent.ACTION_USER_PRESENT:
                     locked = false;

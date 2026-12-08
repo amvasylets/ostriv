@@ -180,6 +180,7 @@ check "«Світло є» тримається в острові постійн
 sleep 1; shot 06b_svitlo_postiino
 A shell input keyevent 26; sleep 2; A shell input keyevent 224; sleep 3
 shot 06c_svitlo_blokuvannia
+check "на заблокованому екрані свій рядок стану сховано (там свій системний)" "waitfor has 'bar hidden on lock'"
 if A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | grep -q c_svitlo; then ok "«Світло» на заблокованому екрані"
 else echo "ℹ️ на заблокованому екрані зараз: $(A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | sed 's/.*Ostriv *: //')" | tee -a out/results.txt; fi
 A shell wm dismiss-keyguard >/dev/null 2>&1; A shell input keyevent 82; sleep 2; A shell input keyevent 3; sleep 2

@@ -96,6 +96,7 @@ final class Bar {
     boolean show() {
         if (added) return true;
         build();
+        hidden = false;
         try {
             wm.addView(root, lp);
             added = true;
@@ -365,6 +366,8 @@ final class Bar {
         p.getTextBounds(sample, 0, sample.length(), r);
         return r.height() > 0 ? h * 100f / r.height() : h * 1.4f;
     }
+
+    boolean hiddenNow() { return hidden; }
 
     /** Сховати (шторка, екран блокування, застосунок на весь екран). Визначає острів за списком вікон. */
     void setHidden(boolean hd) {
