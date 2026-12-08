@@ -203,6 +203,7 @@ public class IslandService extends AccessibilityService
         CleanupReceiver.schedule(this);
         CleanupReceiver.runAsync(this);
         h.postDelayed(new Runnable() { @Override public void run() { autoUpdateCheck(); } }, 90000);
+        h.postDelayed(new Runnable() { @Override public void run() { svitloFetch(true); } }, 4000);
         Log.i(TAG, "service connected");
     }
 
@@ -376,6 +377,7 @@ public class IslandService extends AccessibilityService
     @Override public void onInterrupt() {}
 
     @Override public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
+        if (Prefs.SVITLO_QUEUE.equals(key) || Prefs.SVITLO.equals(key)) svitloFetch(true);
         readLook();
         applyTweaks();
         if (win != null) win.forceRebuild();
@@ -450,6 +452,7 @@ public class IslandService extends AccessibilityService
                     locked = km != null && km.isKeyguardLocked();
                     applyTweaks();
                     autoUpdateCheck();
+                    svitloFetch(false);
                     // екран блокування іноді з'являється на мить пізніше — перевірити ще раз
                     for (long d : new long[]{300, 1000, 2500}) h.postDelayed(lockCheckR, d);
                     break;
@@ -2527,6 +2530,77 @@ public class IslandService extends AccessibilityService
         h.postDelayed(new Runnable() { @Override public void run() { extrasReady = true; } }, 3000);
     }
 
+    // ---- «Світло»: стан своєї черги з бота (на випадок, якщо пуш не прийшов або острів щойно встановили) ----
+
+    private static final String SVITLO_URL = "https://svitlo-public.desperadoav.workers.dev/status.json";
+    private static final String SVITLO_URL2 = "https://svitlo51.a-m-vasylets.workers.dev/api/status";
+    private static final long SVITLO_EVERY = 3 * 60000L;
+    private long svitloFetchedAt;
+    private boolean svitloBusy;
+
+    private final Runnable svitloR = new Runnable() { @Override public void run() { svitloFetch(false); } };
+
+    /** На емуляторі (перевірки) справжнього бота не чіпаємо. */
+    private static boolean emulator() {
+        String f = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT, hw = Build.HARDWARE == null ? "" : Build.HARDWARE;
+        return f.contains("generic") || f.contains("emulator") || hw.contains("ranchu") || hw.contains("goldfish");
+    }
+
+    /** Узяти стан своєї черги з бота (не частіше, ніж раз на 3 хвилини, і лише коли екран увімкнений). */
+    private void svitloFetch(boolean force) {
+        h.removeCallbacks(svitloR);
+        if (!started || !Prefs.b(this, Prefs.SVITLO)) return;
+        final String q = Prefs.s(this, Prefs.SVITLO_QUEUE);
+        if (q.isEmpty()) return;
+        if (screenOn) h.postDelayed(svitloR, SVITLO_EVERY);
+        if (!screenOn || svitloBusy) return;
+        if (!force && SystemClock.elapsedRealtime() - svitloFetchedAt < SVITLO_EVERY - 5000) return;
+        if (emulator()) { Log.i(TAG, "svitlo fetch skipped (emulator)"); return; }
+        svitloBusy = true;
+        svitloFetchedAt = SystemClock.elapsedRealtime();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String st = null;
+                for (String u : new String[]{SVITLO_URL, SVITLO_URL2}) {
+                    try {
+                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                        c.setConnectTimeout(10000);
+                        c.setReadTimeout(15000);
+                        c.setRequestProperty("User-Agent", "Ostriv/" + Updater.current(IslandService.this));
+                        if (c.getResponseCode() != 200) continue;
+                        java.io.InputStream in = c.getInputStream();
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] b = new byte[8192];
+                        int n;
+                        while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+                        in.close();
+                        org.json.JSONArray a = new org.json.JSONObject(bo.toString("UTF-8")).getJSONArray("queues");
+                        for (int i = 0; i < a.length(); i++) {
+                            org.json.JSONObject x = a.getJSONObject(i);
+                            if (q.equals(x.optString("name"))) { st = x.optString("state", "unknown"); break; }
+                        }
+                        break;
+                    } catch (Throwable t) {
+                        Log.w(TAG, "svitlo fetch " + u + ": " + t);
+                    }
+                }
+                final String fs = st;
+                h.post(new Runnable() {
+                    @Override public void run() {
+                        svitloBusy = false;
+                        Log.i(TAG, "svitlo fetched " + q + " = " + fs);
+                        if (!"on".equals(fs) && !"off".equals(fs)) return;
+                        if (fs.equals(Prefs.s(IslandService.this, Prefs.SVITLO_STATE))) return;
+                        // тихо (без підсвічування): пуш міг не прийти, або це перший запуск
+                        Prefs.put(IslandService.this, Prefs.SVITLO_STATE, fs);
+                        Prefs.put(IslandService.this, Prefs.SVITLO_SINCE, System.currentTimeMillis());
+                        render();
+                    }
+                });
+            }
+        }).start();
+    }
+
     /** Новий стан «Світла» з пушу: запам'ятати (острів показує його постійно) і коротко підсвітити. */
     private void svitloState(String s) {
         if (!s.equals(Prefs.s(this, Prefs.SVITLO_STATE))) {
@@ -2569,10 +2643,21 @@ public class IslandService extends AccessibilityService
             }
         }
         if (Prefs.b(this, Prefs.SVITLO)) {
-            if (low.contains("світло зникло") || low.contains("немає світла") || low.contains("світла немає"))
-                svitloState("off");
-            else if (low.contains("світло з'явил") || low.contains("світло є"))
-                svitloState("on");
+            String s = null;
+            if (low.contains("світло зникло") || low.contains("немає світла") || low.contains("світла немає")) s = "off";
+            else if (low.contains("світло з'явил") || low.contains("світло є")) s = "on";
+            if (s != null) {
+                // «Черга 3.2: …» — якщо своя черга ще не вибрана, беремо цю; пуші інших черг стан не змінюють
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("черга\\s*(\\d+\\.\\d+)").matcher(low);
+                String q = m.find() ? m.group(1) : null;
+                String mine = Prefs.s(this, Prefs.SVITLO_QUEUE);
+                if (mine.isEmpty() && q != null) {
+                    Prefs.put(this, Prefs.SVITLO_QUEUE, q);
+                    mine = q;
+                    Log.i(TAG, "svitlo queue " + q);
+                }
+                if (q == null || mine.isEmpty() || q.equals(mine)) svitloState(s);
+            }
         }
     }
 
