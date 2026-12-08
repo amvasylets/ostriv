@@ -53,6 +53,8 @@ final class Prefs {
     /** Останній стан «Світла» з пушів: «on» / «off» (порожньо — ще не було) і коли змінився. */
     static final String SVITLO_STATE = "svitlo_state";
     static final String SVITLO_SINCE = "svitlo_since";
+    /** Своя черга «Світла» (1.1, 3.2…): її стан острів сам бере з бота кожні кілька хвилин. */
+    static final String SVITLO_QUEUE = "svitlo_queue";
     static final String LOW_BATT = "x_lowbatt";
     // свій рядок стану
     static final String SB_CUSTOM = "sb_custom";
@@ -106,6 +108,8 @@ final class Prefs {
     static final String[][] NOTIF_STYLE_OPT = {{"a", "Ліворуч значки, праворуч число"}, {"b", "Значки обабіч камери"}};
     static final String[][] WIFI_ON_OPT = {{"long", "Довге натискання на «4G»"}, {"icon", "Тьмяний закреслений значок Wi-Fi"}};
     static final String[][] CALL_STYLE_OPT = {{"below", "Ім'я в один рядок, кнопки нижче"}, {"two", "Ім'я у два рядки, кнопки праворуч"}};
+    static final String[][] QUEUE_OPT = {{"", "Не вибрано"}, {"1.1", "Черга 1.1"}, {"2.1", "Черга 2.1"}, {"3.1", "Черга 3.1"},
+            {"3.2", "Черга 3.2"}, {"4.1", "Черга 4.1"}, {"6.1", "Черга 6.1"}};
     static final String[][] POPUP_OPT = {{"4", "4 секунди"}, {"7", "7 секунд"}, {"12", "12 секунд"}, {"20", "20 секунд"}};
     static final String[][] ANIM_OPT = {{"iphone", "Як в iPhone"}, {"fast", "Швидка"}, {"none", "Без анімації"}};
 

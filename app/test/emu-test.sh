@@ -116,6 +116,8 @@ sleep 3
 # «Світло»: такий самий текст, як у сповіщеннях «Світло В Славутичі»
 A shell "cmd notification post -t '🟢 Черга 3.2: світло з’явилось' svitlo1 'о 07:15 · не було 2 год'" >/dev/null
 check "«Світло»: значок «Світло є» у таблетці" "waitfor has 'show c_flash:svitlo'"
+check "«Світло»: черга з пушу (3.2) запам'яталась" "waitfor has 'svitlo queue 3.2'"
+check "«Світло»: на емуляторі справжнього бота не питаємо" "waitfor has 'svitlo fetch skipped (emulator)'"
 sleep 1; shot 06_svitlo
 # тривога і відбій
 A shell "cmd notification post -t 'Повітряна тривога' alert1 'Київська область. Прямуйте до укриття'" >/dev/null
