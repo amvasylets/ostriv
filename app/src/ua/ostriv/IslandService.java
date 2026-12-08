@@ -2608,8 +2608,8 @@ public class IslandService extends AccessibilityService
             Prefs.put(this, Prefs.SVITLO_SINCE, System.currentTimeMillis());
         }
         Log.i(TAG, "svitlo " + s);
-        if ("off".equals(s)) flash("svitlo", R.drawable.ic_bulb_off, 0xFF8E8E93, "Немає світла", 0xFFC7C7CC, 30000);
-        else flash("svitlo", R.drawable.ic_bulb, Ui.YELLOW, "Світло є", Ui.GREEN, 30000);
+        // коротке підсвічування після пушу — та сама таблетка (лампочка + ✓ / ✗)
+        flash("svitlo", 0, 0, s, 0, 30000);
     }
 
     /** Короткий показ у таблетці (світло, навушники, режим звуку, VPN, відбій). */
@@ -2813,17 +2813,24 @@ public class IslandService extends AccessibilityService
 
     private void compactSvitlo(IslandWindow.Geo g) {
         boolean on = "on".equals(Prefs.s(this, Prefs.SVITLO_STATE));
-        String id = "c_svitlo:" + on;
         compactKind = "c_svitlo";
+        svitloPill(g, on, "c_svitlo:" + on);
+    }
+
+    /** «Світло»: лампочка і зелена галочка (є світло) або червоний хрестик (немає) — вузька таблетка. */
+    private void svitloPill(IslandWindow.Geo g, boolean on, String id) {
         if (win.current(id, g)) return;
-        // так само, як коротка таблетка після пушу, лише постійно
-        win.compact(id, g, Ui.image(this, Ui.icon(this, on ? R.drawable.ic_bulb : R.drawable.ic_bulb_off, on ? Ui.YELLOW : 0xFF8E8E93), Ui.dp(this, 19)),
-                Ui.oneLine(this, on ? "Світло є" : "Немає світла", 13, on ? Ui.GREEN : 0xFFC7C7CC, true));
+        View bulb = Ui.image(this, Ui.icon(this, on ? R.drawable.ic_bulb : R.drawable.ic_bulb_off, on ? Ui.YELLOW : 0xFF8E8E93), Ui.dp(this, 19));
+        View mark = Ui.image(this, Ui.icon(this, on ? R.drawable.ic_check : R.drawable.ic_cross, on ? Ui.GREEN : Ui.RED), Ui.dp(this, 18));
+        bulb.setContentDescription(on ? "Світло є" : "Немає світла");
+        win.nextSize = IslandWindow.NARROW;
+        win.compact(id, g, bulb, mark);
     }
 
     private void compactFlash(IslandWindow.Geo g) {
         String id = "c_flash:" + tKind + ":" + tText;
         compactKind = "c_flash";
+        if ("svitlo".equals(tKind)) { svitloPill(g, "on".equals(tText), id); return; }
         if (win.current(id, g)) return;
         win.compact(id, g, Ui.image(this, Ui.icon(this, tIcon, tIconColor), Ui.dp(this, 19)),
                 Ui.oneLine(this, tText, 13, tTextColor, true));

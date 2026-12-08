@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
         c = card();
         c.addView(switchRow("Навігація", "Підказки Google Карт і Organic Maps в острові", Prefs.NAV, 16));
         c.addView(switchRow("Повітряна тривога", "Червоний острів, поки не прийде «відбій»", Prefs.ALERTS, 16));
-        c.addView(switchRow("«Світло»", "Острів постійно показує «Світло є» або «Немає світла» (з пушів бота), і на заблокованому екрані. Музика, дзвінки й повідомлення — як завжди, поверх нього", Prefs.SVITLO, 16));
+        c.addView(switchRow("«Світло»", "Острів постійно показує лампочку з зеленою галочкою (світло є) або червоним хрестиком (немає), і на заблокованому екрані. Музика, дзвінки й повідомлення — як завжди, поверх нього", Prefs.SVITLO, 16));
         c.addView(choiceRow("Моя черга «Світла»", Prefs.SVITLO_QUEUE, Prefs.QUEUE_OPT));
         c.addView(switchRow("Гучність в острові", "Смужка замість стандартної. Натисни на неї — відкриється звичайна панель", Prefs.VOLUME, 16));
         c.addView(switchRow("Навушники", "Підключення і заряд", Prefs.HEADPHONES, 16));
