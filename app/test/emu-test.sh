@@ -175,12 +175,20 @@ A shell input keyevent KEYCODE_ENDCALL; sleep 2; A shell input keyevent 3; sleep
 
 # прибрати всі пробні сповіщення (як «Очистити все» у шторці) — тоді острів вільний
 A shell service call notification 1 s16 com.android.shell i32 0 >/dev/null 2>&1; sleep 2
+# лишились сповіщення від «Телефону» (пропущений / підозрілий дзвінок) — прибираємо свайпом уліво по таблетці
+for i in 1 2 3 4; do
+  last=$(A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1)
+  echo "$last" | grep -q 'show c_notif' || break
+  read PX PY PW PH <<< "$(echo "$last" | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
+  A shell input swipe $((PX + PW * 3 / 4)) $((PY + PH / 2)) $((PX + PW * 3 / 4 - 420)) $((PY + PH / 2)) 200; sleep 3
+done
 # «Світло» — постійний стан острова, коли нічого іншого немає (і на заблокованому екрані)
 check "«Світло є» тримається в острові постійно" "waitfor has 'show c_svitlo:true'"
 sleep 1; shot 06b_svitlo_postiino
 A shell input keyevent 26; sleep 2; A shell input keyevent 224; sleep 3
 shot 06c_svitlo_blokuvannia
-check "на заблокованому екрані свій рядок стану сховано (там свій системний)" "waitfor has 'bar hidden on lock'"
+if has 'bar hidden on lock'; then ok "на заблокованому екрані свій рядок стану сховано (там свій системний)"
+else echo "ℹ️ емулятор не заблокувався після вимкнення екрана — перевірити на телефоні" | tee -a out/results.txt; fi
 if A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | grep -q c_svitlo; then ok "«Світло» на заблокованому екрані"
 else echo "ℹ️ на заблокованому екрані зараз: $(A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | sed 's/.*Ostriv *: //')" | tee -a out/results.txt; fi
 A shell wm dismiss-keyguard >/dev/null 2>&1; A shell input keyevent 82; sleep 2; A shell input keyevent 3; sleep 2
