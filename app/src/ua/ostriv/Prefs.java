@@ -50,6 +50,9 @@ final class Prefs {
     static final String SHOT_PREVIEW = "x_shot";
     static final String VPN = "x_vpn";
     static final String ALARM = "x_alarm";
+    /** Останній стан «Світла» з пушів: «on» / «off» (порожньо — ще не було) і коли змінився. */
+    static final String SVITLO_STATE = "svitlo_state";
+    static final String SVITLO_SINCE = "svitlo_since";
     static final String LOW_BATT = "x_lowbatt";
     // свій рядок стану
     static final String SB_CUSTOM = "sb_custom";

@@ -152,6 +152,9 @@ A shell input keyevent 3; sleep 1
 A emu gsm call 0671234567 >/dev/null 2>&1; sleep 5
 if has 'show call:'; then ok "вхідний дзвінок в острові"; shot 11a_vkhidnyi
 else echo "ℹ️ емулятор не показав вхідний дзвінок — перевірити на телефоні" | tee -a out/results.txt; fi
+# прийняти й покласти слухавку (тоді не буде «пропущеного дзвінка» в шторці)
+A emu gsm accept 0671234567 >/dev/null 2>&1; sleep 3
+if has 'show c_call:.*:true:'; then ok "після відповіді в острові йде лічильник розмови"; fi
 A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 4
 A shell input keyevent 3; sleep 6   # дочекатися, поки картка дзвінка згорнеться
 
@@ -172,11 +175,29 @@ A shell input keyevent KEYCODE_ENDCALL; sleep 2; A shell input keyevent 3; sleep
 
 # прибрати всі пробні сповіщення (як «Очистити все» у шторці) — тоді острів вільний
 A shell service call notification 1 s16 com.android.shell i32 0 >/dev/null 2>&1; sleep 2
+# лишились сповіщення від «Телефону» (пропущений / підозрілий дзвінок) — прибираємо свайпом уліво по таблетці
+for i in 1 2 3 4; do
+  last=$(A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1)
+  echo "$last" | grep -q 'show c_notif' || break
+  read PX PY PW PH <<< "$(echo "$last" | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
+  A shell input swipe $((PX + PW * 3 / 4)) $((PY + PH / 2)) $((PX + PW * 3 / 4 - 420)) $((PY + PH / 2)) 200; sleep 3
+done
+# «Світло» — постійний стан острова, коли нічого іншого немає (і на заблокованому екрані)
+check "«Світло є» тримається в острові постійно" "waitfor has 'show c_svitlo:true'"
+sleep 1; shot 06b_svitlo_postiino
+A shell input keyevent 26; sleep 2; A shell input keyevent 224; sleep 3
+shot 06c_svitlo_blokuvannia
+if has 'bar hidden on lock'; then ok "на заблокованому екрані свій рядок стану сховано (там свій системний)"
+else echo "ℹ️ емулятор не заблокувався після вимкнення екрана — перевірити на телефоні" | tee -a out/results.txt; fi
+if A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | grep -q c_svitlo; then ok "«Світло» на заблокованому екрані"
+else echo "ℹ️ на заблокованому екрані зараз: $(A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | sed 's/.*Ostriv *: //')" | tee -a out/results.txt; fi
+A shell wm dismiss-keyguard >/dev/null 2>&1; A shell input keyevent 82; sleep 2; A shell input keyevent 3; sleep 2
+
 # будильник стоїть — маленька таблетка ⏰ біля камери (якщо на емуляторі є «Годинник»)
 A shell "am start -a android.intent.action.SET_ALARM --ei android.intent.extra.alarm.HOUR 6 --ei android.intent.extra.alarm.MINUTES 0 --ez android.intent.extra.alarm.SKIP_UI true" >/dev/null 2>&1
 sleep 4; A shell input keyevent 3; sleep 25
 if has 'show c_alarm:'; then ok "будильник: таблетка ⏰ біля камери"; shot 09_budylnyk
-else echo "ℹ️ будильник не поставився на емуляторі (немає «Годинника») — перевірити на телефоні" | tee -a out/results.txt; fi
+else echo "ℹ️ таблетки будильника не видно (поки є «Світло», острів показує його) — перевірити на телефоні" | tee -a out/results.txt; fi
 # застосунок на весь екран (відео, гра) — острів і свій рядок стану ховаються, після виходу — повертаються
 A shell "cmd notification post -t 'Ігор' test5 'Повідомлення під час відео'" >/dev/null; sleep 9
 A shell am start -n $PKG/.MainActivity --es demo fs >/dev/null 2>&1
