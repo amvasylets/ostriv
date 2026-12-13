@@ -162,21 +162,20 @@ else echo "ℹ️ емулятор не показав вхідний дзвін
 # прийняти й покласти слухавку (тоді не буде «пропущеного дзвінка» в шторці)
 A emu gsm accept 0671234567 >/dev/null 2>&1; sleep 3
 if has 'show c_call:.*:true:'; then ok "після відповіді в острові йде лічильник розмови"; fi
-# розмова йде, екран дзвінка згорнули: системна позначка «📞 0:05» біля годинника зайва — розмову показує острів.
-# На телефоні її ховає процес «оболонки» SbHelper, який острів запускає через Shizuku; тут той самий процес — через adb.
-A shell input keyevent 3; sleep 3; shot 11b_rozmova_systemna_poznachka
+A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 4
+A shell input keyevent 3; sleep 6   # дочекатися, поки картка дзвінка згорнеться
+
+# системна позначка дзвінка «📞 0:05» біля годинника зайва — розмову показує острів. На телефоні її ховає процес «оболонки»
+# SbHelper, який острів запускає через Shizuku; тут той самий процес — через adb (без справжнього дзвінка: перевіряємо прапорець)
 APKP=$(A shell pm path $PKG | head -1 | sed 's/^package://' | tr -d '\r')
 ( echo 0x04000000; sleep 10 ) | timeout 40 adb shell "CLASSPATH=$APKP app_process /system/bin ua.ostriv.SbHelper 2>&1" > out/sbhelper.txt 2>&1 &
 SBH=$!
 sleep 5
 A shell dumpsys statusbar > out/dumpsys-statusbar.txt 2>&1
-shot 11c_rozmova_poznachku_skhovano
 check "системну позначку дзвінка в рядку стану сховано (прапорець від острова)" "grep -q 'ok 4000000' out/sbhelper.txt && grep -q 'pkg=ua.ostriv' out/dumpsys-statusbar.txt"
 wait $SBH; sleep 2
 A shell dumpsys statusbar > out/dumpsys-statusbar2.txt 2>&1
 check "острів закрив процес — прапорець знято сам (позначка повертається, коли острів вимкнено)" "grep -q 'bye' out/sbhelper.txt && ! grep -q 'pkg=ua.ostriv' out/dumpsys-statusbar2.txt"
-A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 4
-A shell input keyevent 3; sleep 6   # дочекатися, поки картка дзвінка згорнеться
 
 # дотик до батареї в рядку стані (без Shizuku відкриває налаштування економії заряду)
 BH=$(A logcat -d -s Ostriv:I | grep 'bar shown h=' | tail -1 | sed -E 's/.*h=([0-9]+).*/\1/')
