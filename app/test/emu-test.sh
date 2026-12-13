@@ -121,7 +121,7 @@ check "«Світло»: на емуляторі справжнього бота
 sleep 1; shot 06_svitlo
 # тривога і відбій
 A shell "cmd notification post -t 'Повітряна тривога' alert1 'Київська область. Прямуйте до укриття'" >/dev/null
-check "тривога: розгорнулось із червоною обвідкою, потім червона таблетка" "waitfor has 'show c_alert'"
+check "тривога: розгорнулось із червоною обвідкою, потім червона таблетка" "waitfor has 'show c_alert:r'"
 sleep 1; shot 07_tryvoha
 # червона таблетка не «висить»: свайп уліво прибирає її
 read PX PY PW PH <<< "$(A logcat -d -s Ostriv:I | grep 'show c_alert' | tail -1 | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
@@ -130,8 +130,13 @@ check "свайп уліво прибирає червону таблетку т
 sleep 2
 check "…і вона більше не показується" "! A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | grep -q c_alert"
 shot 07b_tryvoha_prybrano
-A shell "cmd notification post -t 'Повітряна тривога' alert3 'Київська область. Прямуйте до укриття'" >/dev/null
-waitfor has 'show c_alert' >/dev/null; sleep 2
+A shell "cmd notification post -t 'Повітряна тривога' alert3 'Київська область. Жовтий рівень: загроза ударних БПЛА'" >/dev/null
+check "тривога жовтого рівня (дрони) — жовта таблетка" "waitfor has 'show c_alert:y'"
+sleep 1; shot 07c_tryvoha_zhovta
+A shell "cmd notification post -t 'Повітряна тривога' alert3 'Київська область. Червоний рівень: ракетна загроза'" >/dev/null
+lastshow() { A logcat -d -s Ostriv:I | grep ' show ' | tail -1 | grep -q "$1"; }
+check "рівень змінився на червоний — таблетка стала червоною" "waitfor lastshow 'c_alert:r'"
+sleep 2
 A shell "cmd notification post -t 'Відбій тривоги' alert2 'Київська область'" >/dev/null
 check "відбій: червона таблетка змінилась на «Відбій»" "waitfor has 'show c_flash:allclear'"
 # щойно зроблений скриншот

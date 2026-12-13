@@ -45,6 +45,7 @@ final class Prefs {
     static final String ALERTS = "x_alerts";
     static final String SVITLO = "x_svitlo";
     static final String VOLUME = "x_volume";
+    static final String VOL_SYS_UI = "x_vol_sys_ui";   // разом зі смужкою показувати й стандартне меню гучності
     static final String HEADPHONES = "x_headphones";
     static final String RINGER = "x_ringer";
     static final String SHOT_PREVIEW = "x_shot";

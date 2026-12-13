@@ -30,6 +30,7 @@ final class Item {
 
     int type;
     int alert;            // 1 — тривога, 2 — відбій
+    boolean yellow;       // тривога жовтого рівня (дрони); інакше — червоного
     String key, pkg;
     long postTime, when;
     CharSequence title, text, sub, app;
@@ -76,6 +77,7 @@ final class Item {
         if (n == null) return null;
         Bundle ex = n.extras != null ? n.extras : new Bundle();
         if (has(ex, Notification.EXTRA_MEDIA_SESSION)) return null;   // плеєр — через MediaSession
+        if (phoneStatus(sbn)) return null;                            // «Дзвінок через Wi-Fi» тощо — не показувати
 
         Item it = new Item();
         it.key = sbn.getKey();
@@ -196,6 +198,35 @@ final class Item {
             }
         }
         return it;
+    }
+
+    /** Службові пакети телефона: дзвінки, Wi-Fi-дзвінки (IMS), Pixel IMS. */
+    static final String[] PHONE_PKGS = {"com.android.phone", "com.android.server.telecom", "com.google.android.dialer",
+            "com.android.dialer", "com.google.android.ims", "com.android.ims", "com.shannon.imsservice",
+            "com.google.android.apps.carrier.carrierwifi", "dev.bluehouse.enablevolte"};
+
+    static boolean phonePkg(String pkg) {
+        if (pkg == null) return false;
+        for (String p : PHONE_PKGS) if (p.equals(pkg)) return true;
+        return pkg.contains("imsservice");
+    }
+
+    /** Службове сповіщення телефона (не сам дзвінок і не пропущений): «Дзвінок через Wi-Fi», «Wi-Fi Calling» тощо. */
+    static boolean phoneStatus(StatusBarNotification sbn) {
+        try {
+            Notification n = sbn.getNotification();
+            if (n == null || !phonePkg(sbn.getPackageName())) return false;
+            if (Notification.CATEGORY_CALL.equals(n.category)) return false;   // сам дзвінок не чіпаємо
+            if (sbn.isOngoing() && !Notification.CATEGORY_CALL.equals(n.category)) return true;
+            Bundle e = n.extras;
+            String t = ((e == null ? "" : String.valueOf(e.getCharSequence(Notification.EXTRA_TITLE))) + " "
+                    + (e == null ? "" : String.valueOf(e.getCharSequence(Notification.EXTRA_TEXT))))
+                    .toLowerCase(java.util.Locale.ROOT);
+            return t.contains("wi-fi") || t.contains("wifi") || t.contains("wlan") || t.contains("vowifi")
+                    || t.contains("через вайфай");
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     static boolean isNav(String pkg) {

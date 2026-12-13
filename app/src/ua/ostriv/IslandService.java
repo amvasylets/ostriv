@@ -132,7 +132,7 @@ public class IslandService extends AccessibilityService
 
     // додаткові функції
     private Item nav, alertItem;
-    private boolean navExpanded, alertOn, extrasReady;
+    private boolean navExpanded, alertOn, alertYellow, extrasReady;
     private long navExpandedUntil, alertUntil, tUntil, volUntil, shotUntil, headAt, lastShotId = -1;
     private String tKind = "", tText = "";
     private int tIcon, tIconColor, tTextColor, volPct, headBattery = -1;
@@ -544,6 +544,7 @@ public class IslandService extends AccessibilityService
             Bundle e = n.extras;
             if (e != null && e.containsKey(Notification.EXTRA_MEDIA_SESSION)) continue;
             if (Notification.CATEGORY_CALL.equals(n.category)) continue;
+            if (Item.phoneStatus(sbn)) continue;                 // «Дзвінок через Wi-Fi» — не значком в острові
             if (sbn.isOngoing() && (Item.isNav(p) || (e != null && e.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)))) continue;
             if (Notification.CATEGORY_ALARM.equals(n.category) && n.fullScreenIntent != null) continue;
             if (!byPkg.containsKey(p)) byPkg.put(p, sbn);
@@ -1232,7 +1233,7 @@ public class IslandService extends AccessibilityService
         if (btns.getChildCount() > 0) col.addView(btns, topGap(10));
         // ще один дотик по розгорнутому сповіщенню — відкрити застосунок (кнопка «Відкрити» не потрібна)
         col.setOnClickListener(openIt);
-        if (it.alert == 1) win.nextStroke = Ui.RED;
+        if (it.alert == 1) win.nextStroke = it.yellow ? Ui.YELLOW : Ui.RED;
         win.expanded(id, g, col);
     }
 
@@ -1777,7 +1778,10 @@ public class IslandService extends AccessibilityService
             b.addView(c, Ui.wrap());
         }
         a.setContentDescription(n + " сповіщень");
-        if (last != null && last.alert == 1) { win.nextBg = 0xFF3B0D0C; win.nextStroke = Ui.RED; }
+        if (last != null && last.alert == 1) {
+            win.nextBg = last.yellow ? ALERT_BG_YELLOW : ALERT_BG_RED;
+            win.nextStroke = last.yellow ? Ui.YELLOW : Ui.RED;
+        }
         win.nextSize = IslandWindow.NARROW;
         win.compact(id, g, a, b.getChildCount() > 0 ? b : null);
     }
@@ -2635,8 +2639,11 @@ public class IslandService extends AccessibilityService
                 it.alert = 2;
                 alertOn = false;
                 flash("allclear", R.drawable.ic_alert, Ui.GREEN, "Відбій", Ui.GREEN, 10000);
-            } else if (emergency(it.pkg) || title.contains("тривог") || low.contains("повітряна тривога") || low.contains("air raid")) {
+            } else if (emergency(it.pkg) || title.contains("тривог") || low.contains("повітряна тривога") || low.contains("air raid")
+                    || (low.contains("рівень") && (low.contains("жовт") || low.contains("червон")))) {
                 it.alert = 1;
+                it.yellow = yellowLevel(low);
+                alertYellow = it.yellow;
                 alertOn = true;
                 alertItem = it;
                 alertUntil = SystemClock.uptimeMillis() + 3600000L;   // година, якщо «відбій» не прийде
@@ -2662,6 +2669,14 @@ public class IslandService extends AccessibilityService
     }
 
     /** Сповіщення про надзвичайні ситуації (ті, що Android показує на весь екран зі звуком). */
+    /** Рівень тривоги: жовтий — дрони (БПЛА); червоний — ракети, комбінований чи масований удар. Невідомо — червоний. */
+    static boolean yellowLevel(String low) {
+        if (low.contains("червон") || low.contains("ракет") || low.contains("балістик") || low.contains("комбінов")
+                || low.contains("масован") || low.contains("red level")) return false;
+        return low.contains("жовт") || low.contains("дрон") || low.contains("бпла") || low.contains("шахед")
+                || low.contains("безпілот") || low.contains("yellow level");
+    }
+
     private static boolean emergency(String pkg) {
         return pkg != null && pkg.contains("cellbroadcast");
     }
@@ -2757,8 +2772,10 @@ public class IslandService extends AccessibilityService
     private boolean volStep(int k) {
         AudioManager am = getSystemService(AudioManager.class);
         int before = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        // FLAG_SHOW_UI — разом із островом показується й стандартне меню гучності (з перемикачем режиму звуку)
         am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                k == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, 0);
+                k == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
+                Prefs.b(this, Prefs.VOL_SYS_UI) ? AudioManager.FLAG_SHOW_UI : 0);
         int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
         int v = am.getStreamVolume(AudioManager.STREAM_MUSIC);
         volPct = max > 0 ? Math.round(v * 100f / max) : 0;
@@ -2802,13 +2819,19 @@ public class IslandService extends AccessibilityService
         v.setLayoutParams(p);
     }
 
+    static final int ALERT_BG_RED = 0xFF3B0D0C, ALERT_BG_YELLOW = 0xFF3A2F00, ALERT_TEXT_RED = 0xFFFF6961;
+
+    /** Тривога: червоний рівень — червона таблетка, жовтий (дрони) — жовта. */
     private void compactAlert(IslandWindow.Geo g) {
         compactKind = "c_alert";
-        if (win.current("c_alert", g)) return;
-        win.nextBg = 0xFF3B0D0C;
-        win.nextStroke = Ui.RED;
-        win.compact("c_alert", g, Ui.image(this, Ui.icon(this, R.drawable.ic_alert, Ui.RED), Ui.dp(this, 20)),
-                Ui.oneLine(this, "Тривога", 14, 0xFFFF6961, true));
+        String id = alertYellow ? "c_alert:y" : "c_alert:r";
+        if (win.current(id, g)) return;
+        int c = alertYellow ? Ui.YELLOW : Ui.RED;
+        win.nextBg = alertYellow ? ALERT_BG_YELLOW : ALERT_BG_RED;
+        win.nextStroke = c;
+        View icon = Ui.image(this, Ui.icon(this, R.drawable.ic_alert, c), Ui.dp(this, 20));
+        icon.setContentDescription(alertYellow ? "Тривога, жовтий рівень" : "Тривога, червоний рівень");
+        win.compact(id, g, icon, Ui.oneLine(this, "Тривога", 14, alertYellow ? Ui.YELLOW : ALERT_TEXT_RED, true));
     }
 
     private void compactSvitlo(IslandWindow.Geo g) {
