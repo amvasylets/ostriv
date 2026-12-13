@@ -284,6 +284,8 @@ public class IslandService extends AccessibilityService
             if (!l) lockMediaCollapsed = false;
             applyTweaks();
             render();
+            // під час розблокування система ще мить каже «заблоковано» — перевірити ще раз
+            if (l) { h.removeCallbacks(lockCheckR); h.postDelayed(lockCheckR, 700); }
         }
         // який застосунок зараз на екрані (для «ховати острів у вибраних застосунках»)
         CharSequence pk = e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ? e.getPackageName() : null;
@@ -308,9 +310,9 @@ public class IslandService extends AccessibilityService
             if (l != locked) {
                 locked = l;
                 if (!l) lockMediaCollapsed = false;
-                applyTweaks();
                 render();
             }
+            applyTweaks();   // завжди: якщо минулого разу Shizuku не встиг — повторити
         }
     };
     private boolean sawStatusBar;
@@ -460,6 +462,8 @@ public class IslandService extends AccessibilityService
                     locked = false;
                     lockMediaCollapsed = false;
                     applyTweaks();
+                    // після розблокування ще раз перевірити: шторка на основному екрані має витягуватись
+                    for (long d : new long[]{300, 1000, 2500}) h.postDelayed(lockCheckR, d);
                     scheduleSample(600);
                     break;
                 case Intent.ACTION_POWER_CONNECTED:
@@ -2387,6 +2391,12 @@ public class IslandService extends AccessibilityService
 
     /** Свайп униз по таблетці забрала шторка: ховаємо шторку і відкриваємо острів. */
     @Override public void onPulledDown() {
+        // таблетка без «розгортання» («Світло», короткі покази, будильник ⏰) — шторку не чіпаємо, хай відкривається як завжди
+        String k = compactKind == null ? "" : compactKind;
+        boolean opens = k.equals("c_notif") || k.equals("c_alert") || k.equals("c_media") || k.equals("c_nav")
+                || k.equals("c_timer") || k.equals("c_alarmring") || k.equals("c_call");
+        Log.i(TAG, "pulled down on " + k + (opens ? " → island" : " → shade stays"));
+        if (!opens) return;
         h.postDelayed(new Runnable() {
             @Override public void run() { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE); }
         }, 120);

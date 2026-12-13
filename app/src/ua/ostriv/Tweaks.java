@@ -49,7 +49,7 @@ final class Tweaks {
         if (hideSystem) f.append(" system-icons");
         String flags = f.toString().trim();
         if (flags.equals(lastFlags)) return;
-        if (!Shell.granted()) return;
+        if (!Shell.granted()) return;   // lastFlags не змінюємо — наступний виклик спробує знову
         lastFlags = flags;
         Log.i(IslandService.TAG, "statusbar flags [" + flags + "]");
         Shell.async("cmd statusbar send-disable-flag " + flags, null);

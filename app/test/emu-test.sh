@@ -192,6 +192,14 @@ done
 # «Світло» — постійний стан острова, коли нічого іншого немає (і на заблокованому екрані)
 check "«Світло є» тримається в острові постійно" "waitfor has 'show c_svitlo:true'"
 sleep 1; shot 06b_svitlo_postiino
+# шторку тягнуть прямо з таблетки «Світла» на розблокованому екрані — вона має відкритись і лишитись відкритою
+read PX PY PW PH <<< "$(A logcat -d -s Ostriv:I | grep 'show c_svitlo' | tail -1 | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
+n0=$(A logcat -d -s Ostriv:I | grep -c 'shade true')
+A shell input swipe $((PX + PW / 2)) $((PY + PH / 2)) $((PX + PW / 2)) 1400 300; sleep 3
+shot 06d_shtorka_z_tabletky
+shadeopen() { [ "$(A logcat -d -s Ostriv:I | grep -c 'shade true')" -gt "$n0" ] && A logcat -d -s Ostriv:I | grep -E 'shade (true|false)' | tail -1 | grep -q 'shade true'; }
+check "шторка, витягнута з таблетки «Світла», відкрилась і не закрилась (екран не заблоковано)" "shadeopen"
+A shell cmd statusbar collapse; sleep 2
 A shell input keyevent 26; sleep 2; A shell input keyevent 224; sleep 3
 shot 06c_svitlo_blokuvannia
 if has 'bar hidden on lock'; then ok "на заблокованому екрані свій рядок стану сховано (там свій системний)"
