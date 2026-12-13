@@ -195,7 +195,7 @@ sleep 1; shot 06b_svitlo_postiino
 # шторку тягнуть прямо з таблетки «Світла» на розблокованому екрані — вона має відкритись і лишитись відкритою
 read PX PY PW PH <<< "$(A logcat -d -s Ostriv:I | grep 'show c_svitlo' | tail -1 | sed -E 's/.*@(-?[0-9]+),(-?[0-9]+) (-?[0-9]+)x(-?[0-9]+).*/\1 \2 \3 \4/')"
 n0=$(A logcat -d -s Ostriv:I | grep -c 'shade true')
-A shell input swipe $((PX + PW / 2)) $((PY + PH / 2)) $((PX + PW / 2)) 1400 300; sleep 3
+A shell input swipe $((PX + PW / 2)) $((PY + PH / 2)) $((PX + PW / 2)) 1400 300; sleep 4
 shot 06d_shtorka_z_tabletky
 shadeopen() { [ "$(A logcat -d -s Ostriv:I | grep -c 'shade true')" -gt "$n0" ] && A logcat -d -s Ostriv:I | grep -E 'shade (true|false)' | tail -1 | grep -q 'shade true'; }
 check "шторка, витягнута з таблетки «Світла», відкрилась і не закрилась (екран не заблоковано)" "shadeopen"

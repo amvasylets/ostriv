@@ -2395,12 +2395,34 @@ public class IslandService extends AccessibilityService
         String k = compactKind == null ? "" : compactKind;
         boolean opens = k.equals("c_notif") || k.equals("c_alert") || k.equals("c_media") || k.equals("c_nav")
                 || k.equals("c_timer") || k.equals("c_alarmring") || k.equals("c_call");
-        Log.i(TAG, "pulled down on " + k + (opens ? " → island" : " → shade stays"));
-        if (!opens) return;
+        Log.i(TAG, "pulled down on " + k + (opens ? " → island" : " → shade"));
+        if (!opens) {
+            // жест почався на вікні острова — система може «відпустити» шторку назад; відкриваємо її до кінця самі
+            if (shadeBlocked()) return;
+            for (long d : new long[]{450, 1300}) h.postDelayed(openShadeR, d);
+            return;
+        }
         h.postDelayed(new Runnable() {
             @Override public void run() { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE); }
         }, 120);
         onSwipe(IslandWindow.SW_DOWN);
+    }
+
+    private final Runnable openShadeR = new Runnable() {
+        @Override public void run() {
+            checkFullscreen();
+            if (!shadeOpen && !shadeBlocked()) {
+                Log.i(TAG, "open shade");
+                performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS);
+            }
+        }
+    };
+
+    /** Шторку заборонено зараз (налаштування «Заборона шторки»: завжди або на заблокованому екрані). */
+    private boolean shadeBlocked() {
+        if (!Prefs.b(this, Prefs.ENABLED)) return false;
+        String shade = Prefs.s(this, Prefs.SHADE_BLOCK);
+        return "always".equals(shade) || ("lock".equals(shade) && locked);
     }
 
     private Item lastPending() {
