@@ -429,6 +429,8 @@ public class IslandService extends AccessibilityService
         } else {
             Tweaks.statusBar(block, on && Prefs.b(this, Prefs.NOTIF_SHOW), on && Prefs.b(this, Prefs.HIDE_CLOCK), on && coversRight);
         }
+        // системна позначка дзвінка «📞 01:24» біля годинника — зайва: розмову показує острів
+        Tweaks.callChip(this, on);
     }
 
     private final BroadcastReceiver rx = new BroadcastReceiver() {
