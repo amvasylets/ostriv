@@ -185,6 +185,9 @@ check "розмова закінчилась — відкладеного спо
 n0=$(A logcat -d -s Ostriv:I | grep -c 'show call:')
 A emu gsm call 0631112233 >/dev/null 2>&1
 check "наступний дзвінок після розмови видно" "waitfor secondcall"
+# відповісти й покласти слухавку — щоб не лишався «пропущений», який змінює умови наступних перевірок
+A emu gsm accept 0631112233 >/dev/null 2>&1; sleep 3
+check "позначку сховано і в наступній розмові" "waitfor snoozed"
 A emu gsm cancel 0631112233 >/dev/null 2>&1; sleep 4
 A shell input keyevent 3; sleep 6   # дочекатися, поки картка дзвінка згорнеться
 
