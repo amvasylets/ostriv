@@ -56,24 +56,6 @@ final class Shell {
         }
     }
 
-    /** Довгоживучий процес «оболонки» (НЕ на головному потоці): з ним говорять через стандартний вхід/вихід. null — недоступно. */
-    static Process spawn(String cmd) {
-        if (!granted()) return null;
-        try {
-            Method m = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
-            m.setAccessible(true);
-            Process p = (Process) m.invoke(null, new String[]{"sh", "-c", cmd}, null, null);
-            Log.i(IslandService.TAG, "shell spawn: " + cmd);
-            return p;
-        } catch (Throwable t) {
-            Log.w(IslandService.TAG, "shell spawn failed: " + cmd, t);
-            return null;
-        }
-    }
-
-    /** Виконати щось у фоні по черзі з командами. */
-    static void bg(Runnable r) { EX.execute(r); }
-
     static void async(final String cmd, final Callback cb) {
         EX.execute(new Runnable() {
             @Override public void run() {

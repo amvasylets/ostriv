@@ -162,20 +162,27 @@ else echo "ℹ️ емулятор не показав вхідний дзвін
 # прийняти й покласти слухавку (тоді не буде «пропущеного дзвінка» в шторці)
 A emu gsm accept 0671234567 >/dev/null 2>&1; sleep 3
 if has 'show c_call:.*:true:'; then ok "після відповіді в острові йде лічильник розмови"; fi
+# системна позначка дзвінка «📞 0:05»: сповіщення дзвонилки відкладено, розмову й далі показує острів
+snoozed() { A shell dumpsys notification | sed -n '/Snoozed notifications:/,/Pending snoozed/p' | grep -q 'key:.*dialer'; }
+lastcall() { A logcat -d -s Ostriv:I | grep -E ' show | hide$' | tail -1 | grep -q 'c_call'; }
+check "позначку дзвінка сховано: сповіщення дзвонилки відкладено" "waitfor has 'call chip hidden' && waitfor snoozed"
+check "…а розмова лишилась в острові" "lastcall"
+A shell input keyevent 3; sleep 2; shot 11b_rozmova_bez_poznachky
+# найважливіше: другий вхідний під час розмови не має загубитись
+n0=$(A logcat -d -s Ostriv:I | grep -c 'show call:')
+A emu gsm call 0509998877 >/dev/null 2>&1
+secondcall() { [ "$(A logcat -d -s Ostriv:I | grep -c 'show call:')" -gt "$n0" ]; }
+check "другий вхідний під час розмови видно" "waitfor secondcall"
+shot 11c_druhyi_vkhidnyi
+A emu gsm cancel 0509998877 >/dev/null 2>&1; sleep 2
 A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 4
+check "розмова закінчилась — відкладеного сповіщення дзвонилки не лишилось" "waitfor eval '! snoozed'"
+# і наступний дзвінок після розмови теж має з'явитись
+n0=$(A logcat -d -s Ostriv:I | grep -c 'show call:')
+A emu gsm call 0631112233 >/dev/null 2>&1
+check "наступний дзвінок після розмови видно" "waitfor secondcall"
+A emu gsm cancel 0631112233 >/dev/null 2>&1; sleep 4
 A shell input keyevent 3; sleep 6   # дочекатися, поки картка дзвінка згорнеться
-
-# системна позначка дзвінка «📞 0:05» біля годинника зайва — розмову показує острів. На телефоні її ховає процес «оболонки»
-# SbHelper, який острів запускає через Shizuku; тут той самий процес — через adb (без справжнього дзвінка: перевіряємо прапорець)
-APKP=$(A shell pm path $PKG | head -1 | sed 's/^package://' | tr -d '\r')
-( echo 0x04000000; sleep 10 ) | timeout 40 adb shell "CLASSPATH=$APKP app_process /system/bin ua.ostriv.SbHelper 2>&1" > out/sbhelper.txt 2>&1 &
-SBH=$!
-sleep 5
-A shell dumpsys statusbar > out/dumpsys-statusbar.txt 2>&1
-check "системну позначку дзвінка в рядку стану сховано (прапорець від острова)" "grep -q 'ok 4000000' out/sbhelper.txt && grep -q 'pkg=ua.ostriv' out/dumpsys-statusbar.txt"
-wait $SBH; sleep 2
-A shell dumpsys statusbar > out/dumpsys-statusbar2.txt 2>&1
-check "острів закрив процес — прапорець знято сам (позначка повертається, коли острів вимкнено)" "grep -q 'bye' out/sbhelper.txt && ! grep -q 'pkg=ua.ostriv' out/dumpsys-statusbar2.txt"
 
 # дотик до батареї в рядку стані (без Shizuku відкриває налаштування економії заряду)
 BH=$(A logcat -d -s Ostriv:I | grep 'bar shown h=' | tail -1 | sed -E 's/.*h=([0-9]+).*/\1/')

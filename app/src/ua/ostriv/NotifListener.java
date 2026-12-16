@@ -37,13 +37,40 @@ public class NotifListener extends NotificationListenerService {
         }
     }
 
-    @Override public void onNotificationRemoved(StatusBarNotification sbn) {
+    @Override public void onNotificationRemoved(StatusBarNotification sbn, RankingMap rm, int reason) {
         IslandService s = IslandService.inst;
         if (s == null || sbn == null) return;
+        if (reason == REASON_SNOOZED && s.callHidden(sbn.getKey())) return;   // відклали самі — розмова триває
         try {
             s.onRemoved(sbn.getKey());
         } catch (Throwable t) {
             Log.e(IslandService.TAG, "onRemoved", t);
+        }
+    }
+
+    /** Відкласти сповіщення на ms (воно зникає зі шторки й рядка стану, потім повертається саме). */
+    static boolean snooze(String key, long ms) {
+        NotifListener l = inst;
+        if (l == null) return false;
+        try { l.snoozeNotification(key, ms); return true; } catch (Throwable t) {
+            Log.w(IslandService.TAG, "snooze failed", t);
+            return false;
+        }
+    }
+
+    /** Повернути відкладене сповіщення одразу; якщо дзвінок уже закінчився — система лише забуде про нього. */
+    static void unsnooze(String key) {
+        if (Shell.granted()) Shell.async("cmd notification unsnooze '" + key.replace("'", "'\\''") + "'", null);
+        else snooze(key, 1);
+    }
+
+    static StatusBarNotification[] snoozed() {
+        NotifListener l = inst;
+        try {
+            StatusBarNotification[] a = l == null ? null : l.getSnoozedNotifications();
+            return a == null ? new StatusBarNotification[0] : a;
+        } catch (Throwable t) {
+            return new StatusBarNotification[0];
         }
     }
 
