@@ -1,0 +1,88 @@
+Збірка: 83c2c50766da8df69eb147c7e27915793e5fb6eb · run 44
+Збірка: true · підпис постійним ключем: true · тести: success
+
+== test-api35
+✅ встановлення APK (Android API 35)
+✅ екран налаштувань відкрився
+✅ острів запустився (спеціальні можливості)
+✅ доступ до сповіщень підключився
+✅ стандартні спливаючі сповіщення сховано, поки острів працює
+✅ свій рядок стану: більший годинник, мережа, батарея
+✅ шторка відкрита — свій рядок стану сховано
+✅ шторку закрили — свій рядок стану знову видно
+✅ панель усіх значків (дотик, коли сповіщень немає)
+✅ картка «Нова версія» з кнопками «Оновити» і «Пізніше»
+✅ екран «Розмір і положення» з живим показом таблетки
+✅ екран «Рядок стану: розмір і положення» відкрився
+✅ нове сповіщення розгорнулось в острові
+✅ за кілька секунд згорнулось у таблетку біля камери
+✅ свайп вниз по таблетці розгортає повідомлення
+✅ свайп вліво очищає повідомлення
+✅ …і воно зникло зі шторки
+✅ свайп вправо по таблетці показує наступне повідомлення
+✅ значки сповіщень в острові тримаються, поки вони в шторці
+ℹ️ емулятор не передав натискання кнопки гучності острову — перевірити на телефоні
+✅ «Світло»: значок «Світло є» у таблетці
+✅ «Світло»: черга з пушу (3.2) запам'яталась
+✅ «Світло»: на емуляторі справжнього бота не питаємо
+✅ тривога: розгорнулось із червоною обвідкою, потім червона таблетка
+✅ свайп уліво прибирає червону таблетку тривоги
+✅ …і вона більше не показується
+✅ тривога жовтого рівня (дрони) — жовта таблетка
+✅ рівень змінився на червоний — таблетка стала червоною
+✅ відбій: червона таблетка змінилась на «Відбій»
+✅ щойно зроблений скриншот з'явився в острові
+✅ у горизонтальному положенні острів теж показується
+✅ вхідний дзвінок в острові
+✅ після відповіді в острові йде лічильник розмови
+✅ позначку дзвінка сховано: сповіщення дзвонилки відкладено
+✅ …а розмова лишилась в острові
+ℹ️ емулятор не створив другий дзвінок під час розмови — перевірити на телефоні
+✅ розмова закінчилась — відкладеного сповіщення дзвонилки не лишилось
+✅ наступний дзвінок після розмови видно
+✅ позначку сховано і в наступній розмові
+✅ дотик до батареї в рядку стану
+ℹ️ дзвінок в острові: розмова розмова набір 
+✅ «Світло є» тримається в острові постійно
+✅ шторка, витягнута з таблетки «Світла», відкрилась і не закрилась (екран не заблоковано)
+ℹ️ емулятор не заблокувався після вимкнення екрана — перевірити на телефоні
+✅ «Світло» на заблокованому екрані
+ℹ️ таблетки будильника не видно (поки є «Світло», острів показує його) — перевірити на телефоні
+✅ застосунок на весь екран: острів ховається
+✅ вийшли з повного екрана: острів знову видно
+ℹ️ колір рядка стану підлаштовується під тло: темний текст: true
+✅ застосунок не падав
+✅ після вимкнення острова стандартні спливаючі повернулись
+
+== збірка (кінець)
+BUILD SUCCESSFUL in 17s
+  reason: class file for androidx.annotation.RestrictTo$Scope not found
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+warning: unknown enum constant Scope.LIBRARY_GROUP_PREFIX
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+7 warnings
+
+> Task :dexBuilderRelease
+> Task :processReleaseJavaRes NO-SOURCE
+> Task :mergeReleaseGlobalSynthetics
+> Task :collectReleaseDependencies
+> Task :optimizeReleaseResources
+> Task :mergeReleaseJavaResource
+> Task :sdkReleaseDependencyData
+> Task :validateSigningRelease
+> Task :writeReleaseAppMetadata
+> Task :mergeDexRelease
+> Task :writeReleaseSigningConfigVersions
+> Task :compileReleaseArtProfile
+> Task :packageRelease
+> Task :createReleaseApkListingFileRedirect
+> Task :assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/b-1797436076228.json
+
+BUILD SUCCESSFUL in 17s
+38 actionable tasks: 38 executed

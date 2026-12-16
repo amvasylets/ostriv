@@ -1,0 +1,187 @@
+CallsManager: 
+  mCalls: 
+    [Call id=TC@1, state=ACTIVE, tpac=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, cmgr=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, handle=tel:********67, vidst=A, childs(0), has_parent(false), cap=[ hld sup_hld mut !v2a spd_aud], prop=[]], voip=false
+  mCallAudioManager:
+    All calls:
+      TC@1
+    Active dialing, or connecting calls:
+      TC@1
+    Ringing calls:
+    Holding calls:
+    Foreground call:
+    [Call id=TC@1, state=ACTIVE, tpac=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, cmgr=ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}, handle=tel:********67, vidst=A, childs(0), has_parent(false), cap=[ hld sup_hld mut !v2a spd_aud], prop=[]], voip=false
+    CallAudioModeStateMachine:
+      History:
+      2026-12-16T15:49:53.530712 - Enter UNFOCUSED
+      2026-12-16T15:53:33.103469 - Enter RINGING
+      2026-12-16T15:53:33.171672 - Mode MODE_RINGTONE
+      2026-12-16T15:53:38.618081 - Enter SIM_CALL
+      2026-12-16T15:53:38.618375 - Mode MODE_IN_CALL
+      Pending Msg:
+      Looper (CallAudioModeStateMachine, tid 213) {2e6664f}
+        (Total messages: 0, polling=true, quitting=false)
+    mCallAudioRouteAdapter:
+      Current state: ActiveSpeakerRoute
+      Pending messages:
+        Looper (com.android.server.telecom.CallAudioRouteStateMachine, tid 212) {f5fd1dc}
+          (Total messages: 0, polling=true, quitting=false)
+    BluetoothDeviceManager:
+      2026-12-16T15:49:54.177450 - Got BluetoothHearingAid: android.bluetooth.BluetoothHearingAid@d1fc5c8
+      2026-12-16T15:49:54.178067 - Got BluetoothHeadset: android.bluetooth.BluetoothHeadset@217466b
+  mTtyManager:
+    mCurrentTtyMode: 0
+  mInCallController:
+    combinedInCallServiceMap (InCalls registered):
+      [ComponentInfo{com.google.android.bluetooth/com.android.bluetooth.telephony.BluetoothInCallService} supportsExternal? false supportsSelfMg?true]
+      [ComponentInfo{com.google.android.as/com.google.android.apps.miphone.aiai.captions.tulip.audiosource.impl.CIS} supportsExternal? false supportsSelfMg?false]
+      [ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl} supportsExternal? false supportsSelfMg?false]
+    ServiceConnections (InCalls bound):
+      Car Swapping ICS [connected]
+        Dialer: Emergency ICS Connection [not proxying, connected]
+          Emergency: BindingConnection [connected, bound, [ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl} supportsExternal? false supportsSelfMg?false]
+          
+      CarModeTracker:
+        Current car mode apps:
+        Car mode history:
+    mCallDiagnosticServiceController:
+      activeCallDiagnosticService: 
+      isConnected: false
+    mCallAnomalyWatchdog:
+      Anomaly log:
+      Pending timeouts: 
+      Pending destruction: 
+    mEmergencyCallDiagnosticLogger:
+        PERSISTED DIAGNOSTIC DATA FROM DROP BOX
+        Exception was thrown while dumping diagnostic data from DropBox
+      mDefaultDialerCache:
+        User 0: com.google.android.dialer
+      mConnectionServiceRepository:
+        mServiceCache:
+          ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}
+      mRoleManager:
+        DefaultCallRedirectionApp: 
+        DefaultCallScreeningApp: 
+        DefaultCallCompanionApps: (override ) 
+      mConnectionSvrFocusMgr:
+        Call Focus History:
+    PhoneAccountRegistrar: 
+      xmlVersion: 0
+      defaultOutgoing: none
+      outgoingPhoneAccountForTelScheme: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+      defaultVoiceSubId: -1
+      simCallManager: null
+      phoneAccounts:
+        [[X] PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0} Capabilities: CallProvider MultiUser PlaceEmerg SimSub  Audio Routes: BESW Schemes: tel voicemail  Extras: Bundle[{android.telecom.extra.SUPPORTS_VIDEO_CALLING_FALLBACK=true}] GroupId: *** SC Restrictions: [ ]]
+        test emergency PhoneAccount filter: null
+    Analytics:
+      Call TC@1: {
+          startTime: 1797436418608
+          endTime: 0
+          direction: INCOMING
+          isAdditionalCall: false
+          isInterrupted: false
+          isEmergency: false
+          callTechnologies: [GSM ]
+          callTerminationReason: NOT SET
+          missedReason: []
+          connectionService: com.android.phone/com.android.services.telephony.TelephonyConnectionService
+          isVideoCall: false
+          inCallServices: [
+      ]
+          callProperties: []
+          callSource: UNSPECIFIED
+      }
+      
+      CSW.sA: 251.00
+      Hardware Version: 
+      Past analytics dumps: 
+    Flag Configurations: 
+      	[✅]: addCallUriForMissedCalls                            add_call_uri_for_missed_calls
+      	[✅]: associatedUserRefactorForWorkProfile                associated_user_refactor_for_work_profile
+      	[✅]: availableRoutesNeverUpdatedAfterSetSystemAudioState available_routes_never_updated_after_set_system_audio_state
+      	[✅]: businessCallComposer                                business_call_composer
+      	[❌]: cacheCallAudioCallbacks                             cache_call_audio_callbacks
+      	[✅]: callAudioCommunicationDeviceRefactor                call_audio_communication_device_refactor
+      	[✅]: callDetailsIdChanges                                call_details_id_changes
+      	[✅]: cancelRemovalOnEmergencyRedial                      cancel_removal_on_emergency_redial
+      	[✅]: clearCommunicationDeviceAfterAudioOpsComplete       clear_communication_device_after_audio_ops_complete
+      	[✅]: communicationDeviceProtectedByLock                  communication_device_protected_by_lock
+      	[✅]: earlyBindingToIncallService                         early_binding_to_incall_service
+      	[❌]: earlyUpdateInternalCallAudioState                   early_update_internal_call_audio_state
+      	[✅]: eccKeyguard                                         ecc_keyguard
+      	[❌]: enableCallSequencing                                enable_call_sequencing
+      	[✅]: ensureAudioModeUpdatesOnForegroundCallChange        ensure_audio_mode_updates_on_foreground_call_change
+      	[✅]: fixAudioFlickerForOutgoingCalls                     fix_audio_flicker_for_outgoing_calls
+      	[❌]: genAnomReportOnFocusTimeout                         gen_anom_report_on_focus_timeout
+      	[❌]: getLastKnownCellIdentity                            get_last_known_cell_identity
+      	[✅]: getRegisteredPhoneAccounts                          get_registered_phone_accounts
+      	[✅]: ignoreAutoRouteToWatchDevice                        ignore_auto_route_to_watch_device
+      	[✅]: isNewOutgoingCallBroadcastUnblocking                is_new_outgoing_call_broadcast_unblocking
+      	[✅]: onlyUpdateTelephonyOnValidSubIds                    only_update_telephony_on_valid_sub_ids
+      	[❌]: postponeRegisterToLeaudio                           postpone_register_to_leaudio
+      	[✅]: profileUserSupport                                  profile_user_support
+      	[❌]: resetMuteWhenEnteringQuiescentBtRoute               reset_mute_when_entering_quiescent_bt_route
+      	[❌]: resolveSwitchingBtDevicesComputation                resolve_switching_bt_devices_computation
+      	[❌]: separatelyBindToBtIncallService                     separately_bind_to_bt_incall_service
+      	[✅]: setAudioModeBeforeAbandonFocus                      set_audio_mode_before_abandon_focus
+      	[✅]: setMuteState                                        set_mute_state
+      	[❌]: setRemoteConnectionCallId                           set_remote_connection_call_id
+      	[✅]: skipFilterPhoneAccountPerformDndFilter              skip_filter_phone_account_perform_dnd_filter
+      	[✅]: telecomLogExternalWearableCalls                     telecom_log_external_wearable_calls
+      	[❌]: telecomMainlineBlockedNumbersManager                telecom_mainline_blocked_numbers_manager
+      	[❌]: telecomResolveHiddenDependencies                    telecom_resolve_hidden_dependencies
+      	[✅]: telecomSkipLogBasedOnExtra                          telecom_skip_log_based_on_extra
+      	[❌]: telephonyHasDefaultButTelecomDoesNot                telephony_has_default_but_telecom_does_not
+      	[❌]: transactionalCsVerifier                             transactional_cs_verifier
+      	[❌]: transactionalHoldDisconnectsUnholdable              transactional_hold_disconnects_unholdable
+      	[✅]: transactionalVideoState                             transactional_video_state
+      	[❌]: transitRouteBeforeAudioDisconnectBt                 transit_route_before_audio_disconnect_bt
+      	[❌]: unregisterUnresolvableAccounts                      unregister_unresolvable_accounts
+      	[❌]: updateRouteMaskWhenBtConnected                      update_route_mask_when_bt_connected
+      	[❌]: updatedRcsCallCountTracking                         updated_rcs_call_count_tracking
+      	[✅]: useActualAddressToEnterConnectingState              use_actual_address_to_enter_connecting_state
+      	[✅]: useDeviceProvidedSerializedRingerVibration          use_device_provided_serialized_ringer_vibration
+      	[✅]: useImprovedListenerOrder                            use_improved_listener_order
+      	[❌]: useRefactoredAudioRouteSwitching                    use_refactored_audio_route_switching
+      	[✅]: voipAppActionsSupport                               voip_app_actions_support
+    TransactionManager: 
+      <<Flag not enabled>>
+    Historical Events:
+      CallTC@1 [Dec 16, 2026 3:53:32 PM](MT - incoming)(User=UserHandle{0})
+      	>>>Target PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0} (CARD 1)
+      	>>>Conn mgr: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+      	To address: tel:********67 Verstat: not Presentation: Allowed
+        15:53:32.450 - CREATED (null;null):TSI.aNIC(cap)@APA
+        15:53:32.457 - BIND_CS (ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}):TSI.aNIC(cap)@APA
+        15:53:32.467 - CS_BOUND (ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}):SBC.oSC(cap)@APE
+        15:53:32.467 - START_CONNECTION (tel:********67 via:com.android.phone):SBC.oSC(cap)@APE
+        15:53:32.474 - CAPABILITY_CHANGE (Current: [[ sup_hld mut !v2a spd_aud]], Removed [[]], Added [[ sup_hld mut !v2a spd_aud]]):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC(cap/cast)@E-E-APE
+        15:53:32.478 - FILTERING_INITIATED:(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC(cap/cast)@E-E-APE
+        15:53:32.478 - DIRECT_TO_VM_INITIATED:(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-APE
+        15:53:32.479 - DND_PRE_CHECK_INITIATED:(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-APE
+        15:53:32.479 - DND_PRE_CHECK_COMPLETED (false):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-APE
+        15:53:32.479 - BLOCK_CHECK_INITIATED:(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF(cap/cast)@E-E-APE
+        15:53:32.482 - DIRECT_TO_VM_FINISHED:(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC(cap/cast)@E-E-APE
+        15:53:32.492 - BLOCK_CHECK_FINISHED (not blocked [Allow, logged, notified]):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC->ICFG.sF->ICFG.sF->ICFG.sF->CILH.sL->CILH.oQC->BCF.gBS->BCF.gBS(cap/cast)@E-E-APE
+        15:53:32.641 - SCREENING_BOUND (ComponentInfo{com.google.android.dialer/com.android.dialer.externals.androidapis.telecom.callscreeningservice.DialerCallScreeningService})
+        15:53:33.012 - SCREENING_COMPLETED ([Allow, logged, notified, mCallScreeningAppName = Phone, mCallScreeningComponentName = com.google.android.dialer/com.android.dialer.externals.androidapis.telecom.callscreeningservice.DialerCallScreeningService]):NCSSF.aC@AP8
+        15:53:33.023 - SET_RINGING (successful incoming call):NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF@AP8
+        15:53:33.160 - FILTERING_COMPLETED ([Allow, logged, notified, mCallScreeningAppName = Phone, mCallScreeningComponentName = com.google.android.dialer/com.android.dialer.externals.androidapis.telecom.callscreeningservice.DialerCallScreeningService]):NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF@AP8
+        15:53:33.170 - FLASH_NOTIFICATION_START:NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002@AP8
+        15:53:33.170 - START_RINGER:NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002@AP8
+        15:53:33.486 - AUDIO_ROUTE (Leaving state QuiescentSpeakerRoute):NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002->CARSM.pM_SWITCH_FOCUS@AP8
+        15:53:33.486 - AUDIO_ROUTE (Entering state ActiveSpeakerRoute):NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002->CARSM.pM_SWITCH_FOCUS@AP8
+        15:53:33.486 - AUDIO_ROUTE_SPEAKER:NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002->CARSM.pM_SWITCH_FOCUS@AP8
+        15:53:33.778 - START_VIBRATOR (hasVibrator=true, userRequestsVibrate=true, ringerMode=2, isVibrating=false):NCSSF.aC->ICFG.sF->ICFG.sF->ICFG.sF->CAMSM.pM_2002->ARP.hP@AP8
+        15:53:38.608 - SET_ACTIVE (active set explicitly):CSW.sA(cap)@AUI
+        15:53:38.613 - CONF_CALLS_CHANGED ():CSW.sCC(cap)@AUM
+        15:53:38.615 - CAPABILITY_CHANGE (Current: [[ hld sup_hld mut !v2a spd_aud]], Removed [[]], Added [[ hld]]):CSW.sCC(cap)@AUU
+        15:53:38.616 - FLASH_NOTIFICATION_STOP:CSW.sA->CAMSM.pM_1002(cap)@AUI
+        15:53:38.616 - STOP_RINGER:CSW.sA->CAMSM.pM_1002(cap)@AUI
+        15:53:38.616 - STOP_VIBRATOR:CSW.sA->CAMSM.pM_1002(cap)@AUI
+        Timings (average for this call, milliseconds):
+          bind_cs: 10.00
+          block_check_finished: 13.00
+          direct_to_vm_finished: 4.00
+          dnd_pre_check_completed: 0.00
+          filtering_completed: 682.00
