@@ -59,6 +59,7 @@ import android.os.VibratorManager;
 import android.provider.MediaStore;
 import android.service.notification.StatusBarNotification;
 import android.telecom.TelecomManager;
+import android.telephony.TelephonyManager;
 import android.text.InputType;
 import android.util.Log;
 import android.view.Display;
@@ -192,6 +193,7 @@ public class IslandService extends AccessibilityService
         f.addAction(Intent.ACTION_POWER_CONNECTED);
         f.addAction(Intent.ACTION_POWER_DISCONNECTED);
         registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
+        registerReceiver(phoneRx, new IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED), Context.RECEIVER_EXPORTED);
         dm.registerDisplayListener(displayL, h);
         setupTorch();
         setupExtras();
@@ -255,6 +257,8 @@ public class IslandService extends AccessibilityService
         if (!started) return;
         started = false;
         inst = null;
+        try { showCallChip(); } catch (Throwable ignored) {}
+        try { unregisterReceiver(phoneRx); } catch (Throwable ignored) {}
         try { Tweaks.setHeadsUp(this, true); } catch (Throwable ignored) {}
         try { Tweaks.resetStatusBar(); } catch (Throwable ignored) {}
         try { if (bar != null) bar.hide(); } catch (Throwable ignored) {}
@@ -429,8 +433,7 @@ public class IslandService extends AccessibilityService
         } else {
             Tweaks.statusBar(block, on && Prefs.b(this, Prefs.NOTIF_SHOW), on && Prefs.b(this, Prefs.HIDE_CLOCK), on && coversRight);
         }
-        // системна позначка дзвінка «📞 01:24» біля годинника — зайва: розмову показує острів
-        Tweaks.callChip(this, on);
+        if (!on) showCallChip();
     }
 
     private final BroadcastReceiver rx = new BroadcastReceiver() {
@@ -491,6 +494,9 @@ public class IslandService extends AccessibilityService
     // ---------------- сповіщення ----------------
 
     private void scanActive() {
+        // лишилось відкладеним після перезапуску острова — повернути, щоб не сховався наступний дзвінок
+        if (callHiddenKey == null) for (StatusBarNotification sbn : NotifListener.snoozed())
+            if (isDialer(sbn.getPackageName())) NotifListener.unsnooze(sbn.getKey());
         for (StatusBarNotification sbn : NotifListener.active()) {
             if (getPackageName().equals(sbn.getPackageName())) continue;
             Item it = Item.from(this, sbn, false);
@@ -501,6 +507,7 @@ public class IslandService extends AccessibilityService
             else if (it.type == Item.ALARM) alarmRing = it;
             else seen.add(it.key);   // старі повідомлення не вистрибують
         }
+        hideCallChip();
         // сповіщення, що вже є в шторці, — одразу в острові (значками), без розгортання
         java.util.Set<String> ex = Prefs.excluded(this);
         for (StatusBarNotification sbn : NotifListener.loud()) {
@@ -602,6 +609,7 @@ public class IslandService extends AccessibilityService
         if (it.type == Item.CALL_ON) {
             if (callIn != null && callIn.key.equals(it.key)) callIn = null;
             callOn = it;
+            hideCallChip();
             render();
             return;
         }
@@ -673,6 +681,74 @@ public class IslandService extends AccessibilityService
     }
 
 
+
+    // ---- системна позначка дзвінка («📞 01:24» біля годинника) ----
+    // Android 17 малює її зі сповіщення дзвонилки. На час розмови відкладаємо це сповіщення: розмову показує острів.
+    // Відкладене сповіщення глушить і наступні з тим самим ключем, тому на другий вхідний і кінець розмови — одразу повертаємо.
+
+    private static final long CALL_SNOOZE_MS = 60000, CALL_RENEW_MS = 40000;
+    private String callHiddenKey;
+    private boolean callRinging;
+
+    boolean callHidden(String key) { return key.equals(callHiddenKey); }
+
+    private boolean inPhoneCall() {
+        try {
+            return getSystemService(TelecomManager.class).isInCall();
+        } catch (Throwable t) {
+            return false;                                // немає READ_PHONE_STATE — не дізнаємось про кінець, тож не ховаємо
+        }
+    }
+
+    private boolean isDialer(String pkg) {
+        try { return pkg.equals(getSystemService(TelecomManager.class).getDefaultDialerPackage()); } catch (Throwable t) { return false; }
+    }
+
+    /** Лише розмова телефоном, коли вже йде лічильник (до того острову потрібні оновлення сповіщення). */
+    private void hideCallChip() {
+        if (callOn == null || !callOn.chrono || callRinging || !Prefs.b(this, Prefs.ENABLED)
+                || !isDialer(callOn.pkg) || !inPhoneCall()) return;
+        callHiddenKey = callOn.key;
+        if (!NotifListener.snooze(callHiddenKey, CALL_SNOOZE_MS)) { callHiddenKey = null; return; }
+        Log.i(TAG, "call chip hidden");
+        h.removeCallbacks(callRenewR);
+        h.postDelayed(callRenewR, CALL_RENEW_MS);
+    }
+
+    private final Runnable callRenewR = new Runnable() {
+        @Override public void run() {
+            if (callHiddenKey == null) return;
+            if (!inPhoneCall()) { callEnded(); return; }
+            if (!NotifListener.snooze(callHiddenKey, CALL_SNOOZE_MS)) { showCallChip(); return; }
+            h.postDelayed(this, CALL_RENEW_MS);
+        }
+    };
+
+    private void showCallChip() {
+        if (callHiddenKey == null) return;
+        String k = callHiddenKey;
+        callHiddenKey = null;
+        h.removeCallbacks(callRenewR);
+        NotifListener.unsnooze(k);
+        Log.i(TAG, "call chip released");
+    }
+
+    private void callEnded() {
+        String k = callHiddenKey;
+        showCallChip();
+        if (k != null) onRemoved(k);
+    }
+
+    private final BroadcastReceiver phoneRx = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String s = i.getStringExtra(TelephonyManager.EXTRA_STATE);
+            Log.i(TAG, "phone state " + s);
+            callRinging = TelephonyManager.EXTRA_STATE_RINGING.equals(s);
+            if (callRinging) showCallChip();             // другий вхідний — дзвонилка має його показати
+            else if (TelephonyManager.EXTRA_STATE_IDLE.equals(s)) callEnded();
+            else if (callHiddenKey == null) hideCallChip();
+        }
+    };
 
     void onRemoved(String key) {
         if (!started || key == null) return;
