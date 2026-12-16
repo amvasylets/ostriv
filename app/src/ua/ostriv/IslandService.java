@@ -742,6 +742,7 @@ public class IslandService extends AccessibilityService
     private final BroadcastReceiver phoneRx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             String s = i.getStringExtra(TelephonyManager.EXTRA_STATE);
+            Log.i(TAG, "phone state " + s);
             callRinging = TelephonyManager.EXTRA_STATE_RINGING.equals(s);
             if (callRinging) showCallChip();             // другий вхідний — дзвонилка має його показати
             else if (TelephonyManager.EXTRA_STATE_IDLE.equals(s)) callEnded();

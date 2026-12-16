@@ -172,7 +172,11 @@ A shell input keyevent 3; sleep 2; shot 11b_rozmova_bez_poznachky
 n0=$(A logcat -d -s Ostriv:I | grep -c 'show call:')
 A emu gsm call 0509998877 >/dev/null 2>&1
 secondcall() { [ "$(A logcat -d -s Ostriv:I | grep -c 'show call:')" -gt "$n0" ]; }
-check "другий вхідний під час розмови видно" "waitfor secondcall"
+# чи створив емулятор другий дзвінок узагалі — питаємо систему, а не острів
+ringing() { A shell dumpsys telephony.registry | grep -q 'mCallState=1'; }
+if waitfor ringing; then check "другий вхідний під час розмови видно" "waitfor secondcall"
+else echo "ℹ️ емулятор не створив другий дзвінок під час розмови — перевірити на телефоні" | tee -a out/results.txt; fi
+A shell dumpsys telecom > out/telecom-druhyi.txt 2>&1
 shot 11c_druhyi_vkhidnyi
 A emu gsm cancel 0509998877 >/dev/null 2>&1; sleep 2
 A emu gsm cancel 0671234567 >/dev/null 2>&1; sleep 4
